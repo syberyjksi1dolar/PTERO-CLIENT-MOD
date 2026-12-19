@@ -34,7 +34,7 @@ public final class MojNick {
 			}
 			team.setPlayerPrefix(Component.literal(IKONA + " "));
 			if (obecny == null) {
-				sb.addPlayerToPlayerTeam(nick, team);
+				sb.addPlayerToTeam(nick, team);
 			}
 		} catch (RuntimeException e) {
 			System.err.println("[PteroClient] Ikona przy nicku: " + e);
