@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "pteroclient",
+	"version": "${version}",
+	"name": "PteroClient mod",
+	"description": "Menu z modułami do walki (klawisz . otwiera GUI).",
+	"authors": ["syberyjski_dolar"],
+	"license": "MIT",
+	"icon": "assets/pteroclient/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["com.example.pteroclient.PteroClientModClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.18.6",
+		"minecraft": "~26.1",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

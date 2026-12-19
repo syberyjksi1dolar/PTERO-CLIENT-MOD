@@ -1,0 +1,40 @@
+package com.example.pteroclient;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+/** Mysz na ekranie (obok klawiatury): wciśnięty przycisk (LPM, PPM, środkowy) świeci na niebiesko. */
+public final class MyszHud {
+	public static final int SZEROKOSC = 40;
+	public static final int WYSOKOSC = 60;
+	private static final int TLO = 0xFF000000;
+	private static final int PRZYCISK = 0xFF202020;
+	private static final int WCISNIETY = 0xFF2D7DFF;
+
+	private MyszHud() {
+	}
+
+	public static void rysuj(GuiGraphicsExtractor g, Minecraft mc) {
+		if (!Modul.MYSZ.wlaczony()) {
+			return;
+		}
+		int w = 40;
+		int h = 60;
+		int[] poz = Pozycje.pobierz(mc, Pozycje.Element.MYSZ, w, h);
+		int x0 = poz[0];
+		int y0 = poz[1];
+		g.fill(x0, y0, x0 + w, y0 + h, TLO);
+		boolean lewy = mc.mouseHandler.isLeftPressed();
+		boolean prawy = mc.mouseHandler.isRightPressed();
+		boolean srodek = mc.mouseHandler.isMiddlePressed();
+		// korpus
+		g.fill(x0 + 4, y0 + 4, x0 + w - 4, y0 + h - 4, PRZYCISK);
+		// lewy i prawy przycisk (z przerwą pośrodku)
+		g.fill(x0 + 4, y0 + 4, x0 + w / 2 - 2, y0 + 26, lewy ? WCISNIETY : PRZYCISK);
+		g.fill(x0 + w / 2 + 2, y0 + 4, x0 + w - 4, y0 + 26, prawy ? WCISNIETY : PRZYCISK);
+		// kółko
+		g.fill(x0 + w / 2 - 2, y0 + 8, x0 + w / 2 + 2, y0 + 20, srodek ? WCISNIETY : 0xFF404040);
+		// przerwy między przyciskami a korpusem (czarne linie)
+		g.fill(x0 + 4, y0 + 26, x0 + w - 4, y0 + 28, TLO);
+	}
+}

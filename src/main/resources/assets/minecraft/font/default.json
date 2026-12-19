@@ -1,0 +1,11 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "pteroclient:font/ptero.png",
+      "ascent": 7,
+      "height": 8,
+      "chars": ["\uE000"]
+    }
+  ]
+}

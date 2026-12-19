@@ -1,0 +1,68 @@
+package com.example.pteroclient;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
+
+import net.fabricmc.loader.api.FabricLoader;
+
+/** Zapis ustawień (plik config/pteroclient.properties): które moduły są włączone, pozycje elementów, ustawienia celownika. */
+public final class Konfiguracja {
+	private static final Properties P = new Properties();
+
+	private Konfiguracja() {
+	}
+
+	private static Path plik() {
+		return FabricLoader.getInstance().getConfigDir().resolve("pteroclient.properties");
+	}
+
+	public static void wczytaj() {
+		Path f = plik();
+		if (!Files.exists(f)) {
+			return;
+		}
+		try (Reader r = Files.newBufferedReader(f)) {
+			P.load(r);
+			for (Modul m : Modul.values()) {
+				m.ustaw(Boolean.parseBoolean(P.getProperty(m.name(), "false")));
+			}
+		} catch (IOException | RuntimeException e) {
+			System.err.println("[PteroClientMod] Nie udało się wczytać konfiguracji: " + e);
+		}
+	}
+
+	public static int liczba(String klucz, int domyslna) {
+		try {
+			return Integer.parseInt(P.getProperty(klucz, Integer.toString(domyslna)));
+		} catch (NumberFormatException e) {
+			return domyslna;
+		}
+	}
+
+	public static boolean ma(String klucz) {
+		return P.containsKey(klucz);
+	}
+
+	public static void ustawLiczbe(String klucz, int wartosc) {
+		P.setProperty(klucz, Integer.toString(wartosc));
+	}
+
+	public static void usun(String klucz) {
+		P.remove(klucz);
+	}
+
+	public static void zapisz() {
+		for (Modul m : Modul.values()) {
+			P.setProperty(m.name(), Boolean.toString(m.wlaczony()));
+		}
+		try (Writer w = Files.newBufferedWriter(plik())) {
+			P.store(w, "PteroClient mod");
+		} catch (IOException e) {
+			System.err.println("[PteroClientMod] Nie udało się zapisać konfiguracji: " + e);
+		}
+	}
+}
