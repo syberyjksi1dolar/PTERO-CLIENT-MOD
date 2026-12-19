@@ -27,9 +27,21 @@ public final class KlawiaturaHud {
 		int krok = KLAWISZ + ODSTEP;
 		int szerokosc = SZEROKOSC;
 		int wysokosc = WYSOKOSC;
-		int[] poz = Pozycje.pobierz(mc, Pozycje.Element.KLAWIATURA, szerokosc, wysokosc);
-		int x0 = poz[0];
-		int y0 = poz[1];
+		float skala = Pozycje.skala(Pozycje.Element.KLAWIATURA);
+		int[] poz = Pozycje.pobierz(mc, Pozycje.Element.KLAWIATURA, Math.round(szerokosc * skala), Math.round(wysokosc * skala));
+		g.pose().pushMatrix();
+		try {
+			g.pose().translate((float) poz[0], (float) poz[1]);
+			g.pose().scale(skala, skala);
+			rysujWnetrze(g, mc, krok, szerokosc, wysokosc);
+		} finally {
+			g.pose().popMatrix();
+		}
+	}
+
+	private static void rysujWnetrze(GuiGraphicsExtractor g, Minecraft mc, int krok, int szerokosc, int wysokosc) {
+		int x0 = 0;
+		int y0 = 0;
 		g.fill(x0, y0, x0 + szerokosc, y0 + wysokosc, TLO);
 		for (int r = 0; r < RZEDY.length; r++) {
 			String rzad = RZEDY[r];

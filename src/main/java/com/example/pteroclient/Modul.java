@@ -8,6 +8,7 @@ public enum Modul {
 	WLASNY_CELOWNIK("Własny celownik", Zakladka.CELOWNIK),
 	CZERWONY_CEL("Czerwony cel", Zakladka.CELOWNIK),
 	PODSWIETLENIE_BLOKU("Podświetlenie bloku (tęcza)", Zakladka.CELOWNIK),
+	PIKSELE("Piksele (efekt umierania)", Zakladka.EFEKTY),
 	FPS("Licznik FPS", Zakladka.POMOCNIKI),
 	KOORDYNATY("Koordynaty", Zakladka.POMOCNIKI),
 	ZBROJA("Stan zbroi", Zakladka.POMOCNIKI),
@@ -18,6 +19,7 @@ public enum Modul {
 	public enum Zakladka {
 		PVP("PvP"),
 		CELOWNIK("Celownik"),
+		EFEKTY("Efekty"),
 		POMOCNIKI("Pomocniki"),
 		NIEBO("Niebo"),
 		PRZESUWANIE("Przesuwanie");

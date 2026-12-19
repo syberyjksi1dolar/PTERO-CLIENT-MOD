@@ -45,10 +45,20 @@ public final class Pozycje {
 		Konfiguracja.ustawLiczbe("poz." + e.name() + ".y", y);
 	}
 
+	public static float skala(Element e) {
+		return Konfiguracja.liczba("poz." + e.name() + ".s", 100) / 100.0F;
+	}
+
+	public static void ustawSkale(Element e, float s) {
+		float c = Math.max(0.5F, Math.min(3.0F, s));
+		Konfiguracja.ustawLiczbe("poz." + e.name() + ".s", Math.round(c * 100));
+	}
+
 	public static void resetuj() {
 		for (Element e : Element.values()) {
 			Konfiguracja.usun("poz." + e.name() + ".x");
 			Konfiguracja.usun("poz." + e.name() + ".y");
+			Konfiguracja.usun("poz." + e.name() + ".s");
 		}
 		Konfiguracja.zapisz();
 	}

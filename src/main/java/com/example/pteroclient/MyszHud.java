@@ -20,9 +20,21 @@ public final class MyszHud {
 		}
 		int w = 40;
 		int h = 60;
-		int[] poz = Pozycje.pobierz(mc, Pozycje.Element.MYSZ, w, h);
-		int x0 = poz[0];
-		int y0 = poz[1];
+		float skala = Pozycje.skala(Pozycje.Element.MYSZ);
+		int[] poz = Pozycje.pobierz(mc, Pozycje.Element.MYSZ, Math.round(w * skala), Math.round(h * skala));
+		g.pose().pushMatrix();
+		try {
+			g.pose().translate((float) poz[0], (float) poz[1]);
+			g.pose().scale(skala, skala);
+			rysujWnetrze(g, mc, w, h);
+		} finally {
+			g.pose().popMatrix();
+		}
+	}
+
+	private static void rysujWnetrze(GuiGraphicsExtractor g, Minecraft mc, int w, int h) {
+		int x0 = 0;
+		int y0 = 0;
 		g.fill(x0, y0, x0 + w, y0 + h, TLO);
 		boolean lewy = mc.mouseHandler.isLeftPressed();
 		boolean prawy = mc.mouseHandler.isRightPressed();

@@ -49,9 +49,11 @@ public final class EkranyHook {
 					}
 					return null;
 				});
-				event.getClass().getMethod("register", Object.class).invoke(event, proxy);
+				// Metodę bierzemy z publicznego interfejsu Event (klasa implementacji jest niepubliczna i wywołanie by się nie udało).
+				net.fabricmc.fabric.api.event.Event.class.getMethod("register", Object.class).invoke(event, proxy);
 				return;
 			}
+			System.err.println("[PteroClient] Nie znaleziono zdarzenia rysowania ekranu; logo się nie pokaże.");
 		} catch (ReflectiveOperationException | RuntimeException e) {
 			System.err.println("[PteroClient] Nie udało się podłączyć logo do ekranów: " + e);
 		}

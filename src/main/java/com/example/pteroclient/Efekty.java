@@ -29,6 +29,11 @@ public final class Efekty {
 		if (!Modul.TECZOWE_KOLO.wlaczony() || uderzony == null || wiek > KOLO_MS || uderzony.isRemoved()) {
 			return;
 		}
+		// Koło tylko wokół żywego, widocznego bytu w pobliżu (nie wokół kogoś za ścianą, daleko albo niewidzialnego).
+		if (!uderzony.isAlive() || uderzony == mc.player || uderzony.isInvisible() || uderzony.distanceTo(mc.player) > 10.0F
+				|| !mc.player.hasLineOfSight(uderzony)) {
+			return;
+		}
 		Vec3 pos = uderzony.getPosition(pt);
 		double h = uderzony.getBbHeight();
 		var srodek = Projekcja.rzut(mc, pos.add(0, h / 2.0, 0), pt);

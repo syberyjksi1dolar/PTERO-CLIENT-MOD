@@ -19,7 +19,7 @@ public class ModulyScreen extends Screen {
 	@Override
 	protected void init() {
 		Modul.Zakladka[] zakladki = Modul.Zakladka.values();
-		int szerZ = 76;
+		int szerZ = 70;
 		int odstep = 4;
 		int xZ = this.width / 2 - (zakladki.length * (szerZ + odstep) - odstep) / 2;
 		int yZ = this.height / 4 - 30;
