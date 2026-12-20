@@ -51,13 +51,14 @@ public final class CelownikHud {
 	}
 
 	public static void rysuj(GuiGraphicsExtractor g, Minecraft mc) {
-		if (!Modul.WLASNY_CELOWNIK.wlaczony() || mc.screen != null) {
+		boolean naCelu = Modul.NIEBIESKI_CELOWNIK.wlaczony() && mc.crosshairPickEntity != null;
+		if ((!Modul.WLASNY_CELOWNIK.wlaczony() && !naCelu) || mc.screen != null) {
 			return;
 		}
 		int cx = mc.getWindow().getGuiScaledWidth() / 2;
 		int cy = mc.getWindow().getGuiScaledHeight() / 2;
 		int r = rozmiar();
-		int c = kolor(0);
+		int c = naCelu ? 0xFF2D7DFF : kolor(0);
 		switch (styl()) {
 			case 0 -> { // plus z przerwą pośrodku
 				g.fill(cx - r, cy, cx - 2, cy + 1, c);
@@ -80,7 +81,7 @@ public final class CelownikHud {
 					double a = 2 * Math.PI * i / seg;
 					int x = cx + (int) Math.round(Math.cos(a) * r);
 					int y = cy + (int) Math.round(Math.sin(a) * r);
-					g.fill(x, y, x + 1, y + 1, kolor((float) i / seg));
+					g.fill(x, y, x + 1, y + 1, naCelu ? c : kolor((float) i / seg));
 				}
 			}
 		}

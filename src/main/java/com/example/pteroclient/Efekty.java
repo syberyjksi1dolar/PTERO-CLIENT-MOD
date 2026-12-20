@@ -18,9 +18,46 @@ public final class Efekty {
 	private Efekty() {
 	}
 
+	/** Niebieskie kwadraty 3x3 px po uderzeniu: 5 sztuk wokół bytu, rozlatują się przez 1,5 s. */
+	private static final long KWADRATY_MS = 1500;
+	private static final int KWADRATY_ILE = 5;
+	private static final int KWADRAT_ROZMIAR = 3;
+	private static final java.util.List<double[]> KWADRATY = new java.util.ArrayList<>(); // x,y,z,vx,vy,vz (bloki/s), czas startu
+	private static final java.util.Random LOS = new java.util.Random();
+
 	public static void uderzenie(Entity cel) {
 		ostatnieUderzenie = System.currentTimeMillis();
 		uderzony = cel;
+		if (Modul.NIEBIESKIE_KWADRATY.wlaczony() && cel != null) {
+			Vec3 p = cel.position();
+			double w = cel.getBbWidth();
+			double h = cel.getBbHeight();
+			for (int i = 0; i < KWADRATY_ILE; i++) {
+				double kat = LOS.nextDouble() * 2 * Math.PI;
+				double dx = Math.cos(kat);
+				double dz = Math.sin(kat);
+				KWADRATY.add(new double[] { p.x + dx * w * 0.5, p.y + LOS.nextDouble() * h, p.z + dz * w * 0.5,
+						dx * 1.2, (LOS.nextDouble() - 0.3) * 0.8, dz * 1.2, System.currentTimeMillis() });
+			}
+		}
+	}
+
+	public static void rysujKwadraty(GuiGraphicsExtractor g, Minecraft mc, float pt) {
+		long teraz = System.currentTimeMillis();
+		KWADRATY.removeIf(k -> teraz - (long) k[6] > KWADRATY_MS);
+		if (!Modul.NIEBIESKIE_KWADRATY.wlaczony()) {
+			return;
+		}
+		for (double[] k : KWADRATY) {
+			double t = (teraz - (long) k[6]) / 1000.0;
+			var r = Projekcja.rzut(mc, new Vec3(k[0] + k[3] * t, k[1] + k[4] * t, k[2] + k[5] * t), pt);
+			if (!r.przed()) {
+				continue;
+			}
+			int x = (int) Math.round(r.x()) - KWADRAT_ROZMIAR / 2;
+			int y = (int) Math.round(r.y()) - KWADRAT_ROZMIAR / 2;
+			g.fill(x, y, x + KWADRAT_ROZMIAR, y + KWADRAT_ROZMIAR, 0xFF2D7DFF);
+		}
 	}
 
 	/** Koło wokół bytu: obraca się, a po 3 sekundach od uderzenia znika. */

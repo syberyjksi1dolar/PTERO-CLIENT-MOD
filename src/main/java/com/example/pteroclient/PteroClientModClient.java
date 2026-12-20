@@ -32,6 +32,8 @@ public class PteroClientModClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		Konfiguracja.wczytaj();
 		EkranyHook.initialize();
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_UNLOAD.register((entity, world) -> EfektyUmierania.przyUsunieciu(entity));
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_LOAD.register((entity, world) -> EfektyUmierania.przyWczytaniu(entity));
 		ClientTickEvents.END_CLIENT_TICK.register(PteroClientModClient::tick);
 		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
 			if (world.isClientSide()) {
@@ -78,9 +80,6 @@ public class PteroClientModClient implements ClientModInitializer {
 	private record Linia(String tekst, int kolor) {
 	}
 
-	private static Pozycje.Element przeciaganyElement;
-	private static int przesX, przesY;
-	private static boolean lpmWczesniej;
 
 	private static void rysujHud(GuiGraphicsExtractor g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
@@ -90,6 +89,7 @@ public class PteroClientModClient implements ClientModInitializer {
 		float pt = delta.getGameTimeDeltaPartialTick(false);
 		boolean edytor = mc.screen instanceof PrzesuwanieScreen;
 		Efekty.rysujKolo(g, mc, pt);
+		Efekty.rysujKwadraty(g, mc, pt);
 		BlokHud.rysuj(g, mc, pt);
 		InfoCelu.rysuj(g, mc, pt);
 		CelownikHud.rysuj(g, mc);
@@ -147,77 +147,46 @@ public class PteroClientModClient implements ClientModInitializer {
 		} finally {
 			g.pose().popMatrix();
 		}
+		Pozycje.BAZA_SZER[0] = szerL;
+		Pozycje.BAZA_WYS[0] = wysL;
+		Pozycje.WLACZONY[0] = Modul.CPS.wlaczony() || Modul.FPS.wlaczony() || Modul.KOORDYNATY.wlaczony() || Modul.ZBROJA.wlaczony();
+		Pozycje.BAZA_SZER[1] = KlawiaturaHud.SZEROKOSC;
+		Pozycje.BAZA_WYS[1] = KlawiaturaHud.WYSOKOSC;
+		Pozycje.WLACZONY[1] = Modul.KLAWIATURA.wlaczony();
+		Pozycje.BAZA_SZER[2] = MyszHud.SZEROKOSC;
+		Pozycje.BAZA_WYS[2] = MyszHud.WYSOKOSC;
+		Pozycje.WLACZONY[2] = Modul.MYSZ.wlaczony();
+		Pozycje.BAZA_SZER[3] = EkwipunekHud.SZEROKOSC;
+		Pozycje.BAZA_WYS[3] = EkwipunekHud.WYSOKOSC;
+		Pozycje.WLACZONY[3] = Modul.EKWIPUNEK.wlaczony();
 		KlawiaturaHud.rysuj(g, mc);
 		MyszHud.rysuj(g, mc);
+		EkwipunekHud.rysuj(g, mc);
 
 		if (edytor) {
-			edytor(g, mc, szerL, wysL);
-		} else {
-			tryb = 0;
+			edytor(g, mc);
 		}
 	}
 
-	private static int tryb; // 0 nic, 1 przesuwanie, 2 zmiana rozmiaru
-
-	/**
-	 * Edytor: złap element i przesuń; najedź na obrys i przeciągnij, żeby zmienić rozmiar.
-	 * Obsługa co klatkę, więc ruch jest płynny. ESC kończy.
-	 */
-	private static void edytor(GuiGraphicsExtractor g, Minecraft mc, int szerL, int wysL) {
-		double sx = (double) mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth();
-		double sy = (double) mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight();
-		int mx = (int) (mc.mouseHandler.xpos() * sx);
-		int my = (int) (mc.mouseHandler.ypos() * sy);
-		boolean lpm = mc.mouseHandler.isLeftPressed();
-
-		Pozycje.Element[] el = Pozycje.Element.values();
-		int[][] baza = {
-				{ szerL, wysL, Modul.CPS.wlaczony() || Modul.FPS.wlaczony() || Modul.KOORDYNATY.wlaczony() || Modul.ZBROJA.wlaczony() ? 1 : 0 },
-				{ KlawiaturaHud.SZEROKOSC, KlawiaturaHud.WYSOKOSC, Modul.KLAWIATURA.wlaczony() ? 1 : 0 },
-				{ MyszHud.SZEROKOSC, MyszHud.WYSOKOSC, Modul.MYSZ.wlaczony() ? 1 : 0 } };
-
-		if (!lpm) {
-			if (tryb != 0) {
-				Konfiguracja.zapisz();
-			}
-			tryb = 0;
-		}
+	/** Rysuje ramki edytora; przeciąganie obsługuje PrzesuwanieScreen (zdarzenia myszy ekranu). */
+	private static void edytor(GuiGraphicsExtractor g, Minecraft mc) {
 		g.text(mc.font, "Przeciągnij element, aby go przesunąć. Najedź na obrys i przeciągnij, aby zmienić rozmiar. ESC = zapisz i wyjdź.",
 				6, 4, 0xFFFFFFFF, true);
-		final int krawedz = 4;
+		Pozycje.Element[] el = Pozycje.Element.values();
 		for (int i = 0; i < el.length; i++) {
-			float s = Pozycje.skala(el[i]);
-			int w = Math.round(baza[i][0] * s);
-			int h = Math.round(baza[i][1] * s);
-			int[] p = Pozycje.pobierz(mc, el[i], w, h);
-			boolean wlaczony = baza[i][2] == 1;
-			boolean wEle = mx >= p[0] - krawedz && mx < p[0] + w + krawedz && my >= p[1] - krawedz && my < p[1] + h + krawedz;
-			boolean wSrodku = mx >= p[0] + krawedz && mx < p[0] + w - krawedz && my >= p[1] + krawedz && my < p[1] + h - krawedz;
-			boolean naObrysie = wEle && !wSrodku;
-			if (lpm && !lpmWczesniej && wEle && tryb == 0 && wlaczony) {
-				tryb = naObrysie ? 2 : 1;
-				przeciaganyElement = el[i];
-				przesX = mx - p[0];
-				przesY = my - p[1];
-			}
-			boolean aktywny = tryb != 0 && przeciaganyElement == el[i];
-			if (aktywny && tryb == 1) {
-				Pozycje.ustaw(el[i], mx - przesX, my - przesY);
-			} else if (aktywny && tryb == 2) {
-				float nowa = Math.max((mx - p[0]) / (float) baza[i][0], (my - p[1]) / (float) baza[i][1]);
-				Pozycje.ustawSkale(el[i], nowa);
-			}
-			s = Pozycje.skala(el[i]);
-			w = Math.round(baza[i][0] * s);
-			h = Math.round(baza[i][1] * s);
-			p = Pozycje.pobierz(mc, el[i], w, h);
-			int kolor = !wlaczony ? 0xFF666666 : aktywny ? 0xFF2D7DFF : naObrysie ? 0xFF55FF55 : wEle ? 0xFFFFFF55 : 0xFFFFFFFF;
-			g.fill(p[0] - 1, p[1] - 1, p[0] + w + 1, p[1], kolor);
-			g.fill(p[0] - 1, p[1] + h, p[0] + w + 1, p[1] + h + 1, kolor);
-			g.fill(p[0] - 1, p[1], p[0], p[1] + h, kolor);
-			g.fill(p[0] + w, p[1], p[0] + w + 1, p[1] + h, kolor);
-			g.text(mc.font, el[i].nazwa + " " + Math.round(s * 100) + "%" + (wlaczony ? "" : " (wyłączony)"), p[0], p[1] - 11, kolor, true);
+			int[] r = Pozycje.prostokat(mc, el[i]);
+			boolean wlaczony = Pozycje.WLACZONY[i];
+			int mx = PrzesuwanieScreen.mx;
+			int my = PrzesuwanieScreen.my;
+			boolean aktywny = PrzesuwanieScreen.tryb != 0 && PrzesuwanieScreen.element == el[i];
+			boolean wEle = mx >= r[0] - 4 && mx < r[0] + r[2] + 4 && my >= r[1] - 4 && my < r[1] + r[3] + 4;
+			boolean wSrodku = mx >= r[0] + 4 && mx < r[0] + r[2] - 4 && my >= r[1] + 4 && my < r[1] + r[3] - 4;
+			int kolor = !wlaczony ? 0xFF666666 : aktywny ? 0xFF2D7DFF : (wEle && !wSrodku) ? 0xFF55FF55 : wEle ? 0xFFFFFF55 : 0xFFFFFFFF;
+			g.fill(r[0] - 1, r[1] - 1, r[0] + r[2] + 1, r[1], kolor);
+			g.fill(r[0] - 1, r[1] + r[3], r[0] + r[2] + 1, r[1] + r[3] + 1, kolor);
+			g.fill(r[0] - 1, r[1], r[0], r[1] + r[3], kolor);
+			g.fill(r[0] + r[2], r[1], r[0] + r[2] + 1, r[1] + r[3], kolor);
+			g.text(mc.font, el[i].nazwa + " " + Math.round(Pozycje.skala(el[i]) * 100) + "%" + (wlaczony ? "" : " (wyłączony)"), r[0], r[1] - 11, kolor, true);
 		}
-		lpmWczesniej = lpm;
 	}
 }

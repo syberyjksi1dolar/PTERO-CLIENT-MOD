@@ -5,23 +5,26 @@ public enum Modul {
 	CPS("Licznik CPS", Zakladka.PVP),
 	TECZOWE_KOLO("Tęczowe koło po uderzeniu", Zakladka.PVP),
 	INFO_CELU("Informacje o celu nad bytem", Zakladka.PVP),
+	NIEBIESKIE_KWADRATY("Niebieskie kwadraty po uderzeniu", Zakladka.PVP),
 	WLASNY_CELOWNIK("Własny celownik", Zakladka.CELOWNIK),
 	CZERWONY_CEL("Czerwony cel", Zakladka.CELOWNIK),
+	NIEBIESKI_CELOWNIK("Niebieski celownik na celu", Zakladka.CELOWNIK),
 	PODSWIETLENIE_BLOKU("Podświetlenie bloku (tęcza)", Zakladka.CELOWNIK),
 	PIKSELE("Piksele (efekt umierania)", Zakladka.EFEKTY),
+	PIKSELE_ODRADZANIE("Piksele (efekt odradzania)", Zakladka.EFEKTY),
 	FPS("Licznik FPS", Zakladka.POMOCNIKI),
 	KOORDYNATY("Koordynaty", Zakladka.POMOCNIKI),
 	ZBROJA("Stan zbroi", Zakladka.POMOCNIKI),
 	TOGGLE_SPRINT("Toggle Sprint", Zakladka.POMOCNIKI),
 	KLAWIATURA("Klawiatura", Zakladka.POMOCNIKI),
-	MYSZ("Mysz", Zakladka.POMOCNIKI);
+	MYSZ("Mysz", Zakladka.POMOCNIKI),
+	EKWIPUNEK("Ekwipunek na ekranie", Zakladka.POMOCNIKI);
 
 	public enum Zakladka {
 		PVP("PvP"),
 		CELOWNIK("Celownik"),
 		EFEKTY("Efekty"),
 		POMOCNIKI("Pomocniki"),
-		NIEBO("Niebo"),
 		PRZESUWANIE("Przesuwanie");
 
 		public final String nazwa;

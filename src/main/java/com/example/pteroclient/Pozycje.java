@@ -7,7 +7,8 @@ public final class Pozycje {
 	public enum Element {
 		LISTA("Lista (CPS, FPS, koordynaty, zbroja)"),
 		KLAWIATURA("Klawiatura"),
-		MYSZ("Mysz");
+		MYSZ("Mysz"),
+		EKWIPUNEK("Ekwipunek");
 
 		public final String nazwa;
 
@@ -15,6 +16,11 @@ public final class Pozycje {
 			this.nazwa = nazwa;
 		}
 	}
+
+	/** Bazowe rozmiary i widoczność elementów (uzupełnia je HUD co klatkę; używa ich edytor). */
+	public static final int[] BAZA_SZER = new int[Element.values().length];
+	public static final int[] BAZA_WYS = new int[Element.values().length];
+	public static final boolean[] WLACZONY = new boolean[Element.values().length];
 
 	private Pozycje() {
 	}
@@ -25,6 +31,7 @@ public final class Pozycje {
 		return switch (e) {
 			case LISTA -> new int[] { 6, 6 };
 			case KLAWIATURA -> new int[] { w - szer - 6, h - wys - 30 };
+			case EKWIPUNEK -> new int[] { 6, 70 };
 			case MYSZ -> new int[] { w - KlawiaturaHud.SZEROKOSC - 6 - szer - 6, h - wys - 30 };
 		};
 	}
@@ -38,6 +45,16 @@ public final class Pozycje {
 		x = Math.max(0, Math.min(w - szer, x));
 		y = Math.max(0, Math.min(h - wys, y));
 		return new int[] { x, y };
+	}
+
+	/** {x, y, szerokość, wysokość} elementu z uwzględnieniem skali. */
+	public static int[] prostokat(Minecraft mc, Element e) {
+		int i = e.ordinal();
+		float s = skala(e);
+		int w = Math.max(1, Math.round(BAZA_SZER[i] * s));
+		int h = Math.max(1, Math.round(BAZA_WYS[i] * s));
+		int[] p = pobierz(mc, e, w, h);
+		return new int[] { p[0], p[1], w, h };
 	}
 
 	public static void ustaw(Element e, int x, int y) {
