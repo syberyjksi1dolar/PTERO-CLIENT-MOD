@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 
@@ -30,9 +31,11 @@ public final class EfektyUmierania {
 		final double minX, minY, minZ, maxX, maxY, maxZ;
 		final int start;
 		final int kolor;
+		final boolean odwrotny; // true = odradzanie (piksele wracają od dołu do góry)
 		final List<int[]> komorki = new ArrayList<>(); // {kolumna, wiersz}, od góry do dołu
 
-		Smierc(AABB b, int start, int kolor) {
+		Smierc(AABB b, int start, int kolor, boolean odwrotny) {
+			this.odwrotny = odwrotny;
 			this.minX = b.minX;
 			this.minY = b.minY;
 			this.minZ = b.minZ;
@@ -111,20 +114,61 @@ public final class EfektyUmierania {
 		}
 	}
 
+	/**
+	 * Serwery (np. boty na anarchia.ffa) często usuwają byt od razu po śmierci, zanim klient zobaczy zero zdrowia.
+	 * Dlatego efekt uruchamiamy też w chwili usunięcia bytu z pobliża, jeśli właśnie ginął lub dostał obrażenia.
+	 */
+	public static void przyUsunieciu(Entity e) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!Modul.PIKSELE.wlaczony() || mc.level == null || mc.player == null || e == mc.player || !(e instanceof LivingEntity le)) {
+			return;
+		}
+		if (AKTYWNE.containsKey(e.getId()) || e.distanceTo(mc.player) > 30.0F) {
+			return;
+		}
+		boolean zginal = le.isDeadOrDying() || e.getRemovalReason() == Entity.RemovalReason.KILLED || le.hurtTime > 0;
+		if (zginal) {
+			AKTYWNE.put(e.getId(), new Smierc(e.getBoundingBox(), tyk, kolorBytu(le), false));
+		}
+	}
+
+	private static int tykZmianySwiata = -1000;
+	private static Object ostatniSwiat;
+
+	/** Odradzanie: ten sam efekt co umieranie, tylko odwrotnie (piksele spadają z góry i składają byta od dołu do góry). */
+	public static void przyWczytaniu(Entity e) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!Modul.PIKSELE_ODRADZANIE.wlaczony() || mc.level == null || mc.player == null) {
+			return;
+		}
+		if (tyk - tykZmianySwiata < 60 || !(e instanceof net.minecraft.world.entity.player.Player || e instanceof net.minecraft.world.entity.decoration.Mannequin)) {
+			return; // pomijamy wczytywanie świata (wejście na serwer, zmiana wymiaru)
+		}
+		if (e.distanceTo(mc.player) > 30.0F || AKTYWNE.containsKey(-e.getId() - 1)) {
+			return;
+		}
+		AKTYWNE.put(-e.getId() - 1, new Smierc(e.getBoundingBox(), tyk, e instanceof LivingEntity le ? kolorBytu(le) : 0xB0B0B0, true));
+	}
+
 	public static void tick(Minecraft mc) {
 		if (mc.level == null || mc.player == null) {
 			AKTYWNE.clear();
 			return;
 		}
 		tyk++;
-		if (!Modul.PIKSELE.wlaczony()) {
+		if (mc.level != ostatniSwiat) {
+			ostatniSwiat = mc.level;
+			tykZmianySwiata = tyk;
+			AKTYWNE.clear();
+		}
+		if (!Modul.PIKSELE.wlaczony() && !Modul.PIKSELE_ODRADZANIE.wlaczony()) {
 			AKTYWNE.clear();
 			return;
 		}
 		AABB okolica = mc.player.getBoundingBox().inflate(40.0);
 		for (LivingEntity e : mc.level.getEntitiesOfClass(LivingEntity.class, okolica)) {
-			if (e != mc.player && e.isDeadOrDying() && !AKTYWNE.containsKey(e.getId())) {
-				AKTYWNE.put(e.getId(), new Smierc(e.getBoundingBox(), tyk, kolorBytu(e)));
+			if (Modul.PIKSELE.wlaczony() && e != mc.player && e.isDeadOrDying() && !AKTYWNE.containsKey(e.getId())) {
+				AKTYWNE.put(e.getId(), new Smierc(e.getBoundingBox(), tyk, kolorBytu(e), false));
 			}
 		}
 		Iterator<Smierc> it = AKTYWNE.values().iterator();
@@ -139,11 +183,23 @@ public final class EfektyUmierania {
 			}
 			int doDo = sekunda >= 1 ? Math.min(razem, zniknelo + PIKSELI_NA_SEKUNDE) : razem;
 			double postep = ((tyk - s.start) % 20) / 20.0;
-			for (int i = zniknelo; i < razem; i++) {
-				int[] k = s.komorki.get(i);
-				boolean ucieka = sekunda >= 1 && i < doDo;
-				double y = s.y(k) + (ucieka ? UNIESIENIE * postep : 0.0);
-				piksel(mc, s.x(k), y, s.z(), s.kolor);
+			if (!s.odwrotny) {
+				for (int i = zniknelo; i < razem; i++) {
+					int[] k = s.komorki.get(i);
+					boolean ucieka = sekunda >= 1 && i < doDo;
+					double y = s.y(k) + (ucieka ? UNIESIENIE * postep : 0.0);
+					piksel(mc, s.x(k), y, s.z(), s.kolor);
+				}
+			} else {
+				// odradzanie: kolejność od dołu do góry; w sekundzie N 3 piksele spadają z wysokości +5 px na swoje miejsce
+				int przybyly = Math.max(0, (sekunda - 1) * PIKSELI_NA_SEKUNDE);
+				int przylatuje = sekunda >= 1 ? Math.min(razem, przybyly + PIKSELI_NA_SEKUNDE) : 0;
+				for (int i = 0; i < Math.min(razem, przylatuje); i++) {
+					int[] k = s.komorki.get(razem - 1 - i);
+					boolean leci = i >= przybyly;
+					double y = s.y(k) + (leci ? UNIESIENIE * (1.0 - postep) : 0.0);
+					piksel(mc, s.x(k), y, s.z(), s.kolor);
+				}
 			}
 		}
 	}
