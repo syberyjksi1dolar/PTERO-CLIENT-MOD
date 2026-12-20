@@ -127,4 +127,27 @@ public final class CelownikHud {
 			}
 		}
 	}
+
+	/** Pasek ładowania ataku (pod celownikiem) i dystans do namierzonego bytu (obok celownika). */
+	public static void rysujDodatki(GuiGraphicsExtractor g, Minecraft mc, float pt) {
+		if (mc.screen != null || mc.player == null) {
+			return;
+		}
+		int cx = mc.getWindow().getGuiScaledWidth() / 2;
+		int cy = mc.getWindow().getGuiScaledHeight() / 2;
+		if (Modul.PASEK_ATAKU.wlaczony()) {
+			float p = Math.max(0.0F, Math.min(1.0F, mc.player.getAttackStrengthScale(pt)));
+			if (p < 1.0F) {
+				int szer = 30;
+				int y = cy + rozmiar() + 6;
+				g.fill(cx - szer / 2 - 1, y - 1, cx + szer / 2 + 1, y + 4, 0xAA000000);
+				g.fill(cx - szer / 2, y, cx - szer / 2 + Math.round(szer * p), y + 3, Wyglad.akcent());
+			}
+		}
+		if (Modul.DYSTANS.wlaczony() && mc.crosshairPickEntity != null && mc.hitResult != null) {
+			double d = mc.hitResult.getLocation().distanceTo(mc.player.getEyePosition(pt));
+			String t = String.format("%.1f m", d);
+			g.text(mc.font, t, cx + rozmiar() + 6, cy - 4, 0xFFFFFFFF, true);
+		}
+	}
 }

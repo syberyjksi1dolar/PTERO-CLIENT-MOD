@@ -39,6 +39,7 @@ public class PteroClientModClient implements ClientModInitializer {
 		AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
 			if (world.isClientSide()) {
 				Efekty.uderzenie(entity);
+				AnimacjaMiecza.uderzenie(Minecraft.getInstance());
 			}
 			return InteractionResult.PASS;
 		});
@@ -72,6 +73,9 @@ public class PteroClientModClient implements ClientModInitializer {
 
 		Efekty.tickCel(mc);
 		PrzesuwanieScreen.tick(mc);
+		AnimacjaMiecza.tick(mc);
+		Powiadomienia.tick(mc);
+		PvpExtra.tick(mc);
 
 		// Toggle Sprint: sprint włączony na stałe, gdy idziesz do przodu.
 		if (Modul.TOGGLE_SPRINT.wlaczony() && mc.screen == null) {
@@ -99,14 +103,20 @@ public class PteroClientModClient implements ClientModInitializer {
 		boolean edytor = mc.screen instanceof PrzesuwanieScreen;
 		Efekty.rysujKolo(g, mc, pt);
 		Efekty.rysujKwadraty(g, mc, pt);
+		EfektyUmierania.rysuj(g, mc, pt);
+		PvpExtra.rysuj(g, mc, pt);
 		BlokHud.rysuj(g, mc, pt);
 		InfoCelu.rysuj(g, mc, pt);
 		CelownikHud.rysuj(g, mc);
+		CelownikHud.rysujDodatki(g, mc, pt);
 
 		// Lista tekstowa (CPS, FPS, koordynaty, zbroja).
 		java.util.List<Linia> linie = new java.util.ArrayList<>();
 		if (Modul.CPS.wlaczony()) {
 			linie.add(new Linia("CPS: " + KLIKNIECIA.size(), 0xFFFFFFFF));
+		}
+		if (Modul.LICZNIK_COMBO.wlaczony()) {
+			linie.add(new Linia("Combo: " + PvpExtra.combo(), 0xFFFFAA33));
 		}
 		if (Modul.FPS.wlaczony()) {
 			linie.add(new Linia("FPS: " + mc.getFps(), 0xFFFFFFFF));
@@ -176,7 +186,7 @@ public class PteroClientModClient implements ClientModInitializer {
 		}
 		Pozycje.BAZA_SZER[0] = szerL;
 		Pozycje.BAZA_WYS[0] = wysL;
-		Pozycje.WLACZONY[0] = Modul.CPS.wlaczony() || Modul.FPS.wlaczony() || Modul.KOORDYNATY.wlaczony() || Modul.ZBROJA.wlaczony() || Modul.PERLA.wlaczony();
+		Pozycje.WLACZONY[0] = Modul.CPS.wlaczony() || Modul.FPS.wlaczony() || Modul.KOORDYNATY.wlaczony() || Modul.ZBROJA.wlaczony() || Modul.PERLA.wlaczony() || Modul.LICZNIK_COMBO.wlaczony();
 		Pozycje.BAZA_SZER[1] = KlawiaturaHud.SZEROKOSC;
 		Pozycje.BAZA_WYS[1] = KlawiaturaHud.WYSOKOSC;
 		Pozycje.WLACZONY[1] = Modul.KLAWIATURA.wlaczony();
@@ -190,6 +200,7 @@ public class PteroClientModClient implements ClientModInitializer {
 		MyszHud.rysuj(g, mc);
 		EkwipunekHud.rysuj(g, mc);
 		EfektyHud.rysuj(g, mc, edytor);
+		Powiadomienia.rysuj(g, mc);
 
 		if (edytor) {
 			edytor(g, mc);

@@ -1,0 +1,12 @@
+{
+	"required": false,
+	"package": "com.example.pteroclient.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"plugin": "com.example.pteroclient.mixin.PteroMixinPlugin",
+	"client": [
+		"ItemInHandRendererMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}

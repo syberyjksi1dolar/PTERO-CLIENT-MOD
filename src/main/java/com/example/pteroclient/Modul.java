@@ -6,12 +6,20 @@ public enum Modul {
 	TECZOWE_KOLO("Tęczowe koło po uderzeniu", Zakladka.PVP),
 	INFO_CELU("Informacje o celu nad bytem", Zakladka.PVP),
 	NIEBIESKIE_KWADRATY("Niebieskie kwadraty po uderzeniu", Zakladka.PVP),
+	ANIMACJA_MIECZA("Miecz chowa się po uderzeniu", Zakladka.PVP),
+	RUCH_MIECZA("Własny ruch miecza (1 osoba)", Zakladka.PVP),
+	LICZNIK_COMBO("Licznik combo", Zakladka.PVP),
+	OBRAZENIA("Liczby obrażeń nad bytem", Zakladka.PVP),
 	WLASNY_CELOWNIK("Własny celownik", Zakladka.CELOWNIK),
 	CZERWONY_CEL("Czerwony cel", Zakladka.CELOWNIK),
 	NIEBIESKI_CELOWNIK("Niebieski celownik na celu", Zakladka.CELOWNIK),
 	PODSWIETLENIE_BLOKU("Podświetlenie bloku (tęcza)", Zakladka.CELOWNIK),
+	PASEK_ATAKU("Pasek ładowania ataku pod celownikiem", Zakladka.CELOWNIK),
+	DYSTANS("Dystans do celu przy celowniku", Zakladka.CELOWNIK),
 	PIKSELE("Piksele (efekt umierania)", Zakladka.EFEKTY),
 	PIKSELE_ODRADZANIE("Piksele (efekt odradzania)", Zakladka.EFEKTY),
+	ROZPAD("Rozpad (efekt umierania)", Zakladka.EFEKTY),
+	SLUP_SWIATLA("Słup światła (efekt odradzania)", Zakladka.EFEKTY),
 	FPS("Licznik FPS", Zakladka.POMOCNIKI),
 	KOORDYNATY("Koordynaty", Zakladka.POMOCNIKI),
 	ZBROJA("Stan zbroi", Zakladka.POMOCNIKI),
@@ -27,7 +35,9 @@ public enum Modul {
 		CELOWNIK("Celownik"),
 		EFEKTY("Efekty"),
 		POMOCNIKI("Pomocniki"),
-		PRZESUWANIE("Przesuwanie");
+		PRZESUWANIE("Przesuwanie"),
+		POWIADOMIENIA("Powiadomienia"),
+		WYGLAD("Wygląd");
 
 		public final String nazwa;
 
@@ -55,6 +65,7 @@ public enum Modul {
 
 	public void przelacz() {
 		this.wlaczony = !this.wlaczony;
+		Powiadomienia.modul(this, this.wlaczony);
 		Konfiguracja.zapisz();
 	}
 }

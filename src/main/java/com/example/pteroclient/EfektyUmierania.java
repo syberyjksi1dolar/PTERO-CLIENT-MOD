@@ -9,8 +9,8 @@ import java.util.Map;
 import java.util.Random;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.particle.Particle;
-import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -31,11 +31,13 @@ public final class EfektyUmierania {
 		final double minX, minY, minZ, maxX, maxY, maxZ;
 		final int start;
 		final int kolor;
+		final int rodzaj; // 0 = piksele, 1 = rozpad, 2 = słup światła
 		final boolean odwrotny; // true = odradzanie (piksele wracają od dołu do góry)
-		final List<int[]> komorki = new ArrayList<>(); // {kolumna, wiersz}, od góry do dołu
+		final List<int[]> komorki = new ArrayList<>(); // {kolumna, wiersz, rgb, głębokość 0..1000}, od góry do dołu
 
-		Smierc(AABB b, int start, int kolor, boolean odwrotny) {
+		Smierc(AABB b, int start, int kolor, boolean odwrotny, int rodzaj) {
 			this.odwrotny = odwrotny;
+			this.rodzaj = rodzaj;
 			this.minX = b.minX;
 			this.minY = b.minY;
 			this.minZ = b.minZ;
@@ -44,12 +46,15 @@ public final class EfektyUmierania {
 			this.maxZ = b.maxZ;
 			this.start = start;
 			this.kolor = kolor;
+			if (rodzaj >= 2) {
+				return;
+			}
 			int kolumny = Math.max(1, (int) Math.round((maxX - minX) / PIKSEL));
 			int wiersze = Math.max(1, (int) Math.round((maxY - minY) / PIKSEL));
 			for (int r = 0; r < wiersze; r++) {
 				List<int[]> rzad = new ArrayList<>();
 				for (int c = 0; c < kolumny; c++) {
-					rzad.add(new int[] { c, r });
+					rzad.add(new int[] { c, r, odcien(kolor), LOS.nextInt(1001) });
 				}
 				Collections.shuffle(rzad, LOS); // w obrębie wiersza losowa kolejność
 				komorki.addAll(rzad);
@@ -64,8 +69,8 @@ public final class EfektyUmierania {
 			return maxY - (k[1] + 0.5) * PIKSEL;
 		}
 
-		double z() {
-			return minZ + LOS.nextDouble() * (maxZ - minZ);
+		double z(int[] k) {
+			return minZ + (k[3] / 1000.0) * (maxZ - minZ);
 		}
 	}
 
@@ -105,49 +110,73 @@ public final class EfektyUmierania {
 		return (r << 16) | (g << 8) | b;
 	}
 
-	/** Pojedynczy piksel żyje tylko 2 tyki, więc jego położenie odświeżamy co tyk (stąd płynne unoszenie i znikanie). */
-	private static void piksel(Minecraft mc, double x, double y, double z, int kolor) {
-		DustParticleOptions opcje = new DustParticleOptions(odcien(kolor), 0.7F);
-		Particle p = mc.particleEngine.createParticle(opcje, x, y, z, 0.0, 0.0, 0.0);
-		if (p != null) {
-			p.setLifetime(2);
-		}
-	}
-
 	/**
 	 * Serwery (np. boty na anarchia.ffa) często usuwają byt od razu po śmierci, zanim klient zobaczy zero zdrowia.
 	 * Dlatego efekt uruchamiamy też w chwili usunięcia bytu z pobliża, jeśli właśnie ginął lub dostał obrażenia.
 	 */
+	private static void smiercBytu(LivingEntity le) {
+		if (Modul.PIKSELE.wlaczony() && !AKTYWNE.containsKey(le.getId())) {
+			AKTYWNE.put(le.getId(), new Smierc(le.getBoundingBox(), tyk, kolorBytu(le), false, 0));
+		}
+		if (Modul.ROZPAD.wlaczony() && !AKTYWNE.containsKey(le.getId() + 1_000_000)) {
+			AKTYWNE.put(le.getId() + 1_000_000, new Smierc(le.getBoundingBox(), tyk, kolorBytu(le), false, 1));
+		}
+	}
+
 	public static void przyUsunieciu(Entity e) {
 		Minecraft mc = Minecraft.getInstance();
-		if (!Modul.PIKSELE.wlaczony() || mc.level == null || mc.player == null || e == mc.player || !(e instanceof LivingEntity le)) {
+		if (!(Modul.PIKSELE.wlaczony() || Modul.ROZPAD.wlaczony()) || mc.level == null || mc.player == null || e == mc.player || !(e instanceof LivingEntity le)) {
 			return;
 		}
-		if (AKTYWNE.containsKey(e.getId()) || e.distanceTo(mc.player) > 30.0F) {
+		if (AKTYWNE.containsKey(e.getId()) || AKTYWNE.containsKey(e.getId() + 1_000_000) || e.distanceTo(mc.player) > 30.0F) {
 			return;
 		}
 		boolean zginal = le.isDeadOrDying() || e.getRemovalReason() == Entity.RemovalReason.KILLED || le.hurtTime > 0;
 		if (zginal) {
-			AKTYWNE.put(e.getId(), new Smierc(e.getBoundingBox(), tyk, kolorBytu(le), false));
+			smiercBytu(le);
 		}
 	}
 
 	private static int tykZmianySwiata = -1000;
 	private static Object ostatniSwiat;
+	private static boolean graczUmarl;
+	private static final List<Entity> DO_ODRADZANIA = new ArrayList<>();
 
 	/** Odradzanie: ten sam efekt co umieranie, tylko odwrotnie (piksele spadają z góry i składają byta od dołu do góry). */
 	public static void przyWczytaniu(Entity e) {
 		Minecraft mc = Minecraft.getInstance();
-		if (!Modul.PIKSELE_ODRADZANIE.wlaczony() || mc.level == null || mc.player == null) {
+		if (!(Modul.PIKSELE_ODRADZANIE.wlaczony() || Modul.SLUP_SWIATLA.wlaczony()) || mc.level == null) {
+			return;
+		}
+		if (mc.level != ostatniSwiat) {
+			ostatniSwiat = mc.level;
+			tykZmianySwiata = tyk;
+		}
+		boolean wlasny = mc.player != null && e == mc.player;
+		if (wlasny) {
+			if (graczUmarl) {
+				graczUmarl = false;
+				DO_ODRADZANIA.add(e); // własne odrodzenie
+			}
 			return;
 		}
 		if (tyk - tykZmianySwiata < 60 || !(e instanceof net.minecraft.world.entity.player.Player || e instanceof net.minecraft.world.entity.decoration.Mannequin)) {
 			return; // pomijamy wczytywanie świata (wejście na serwer, zmiana wymiaru)
 		}
-		if (e.distanceTo(mc.player) > 30.0F || AKTYWNE.containsKey(-e.getId() - 1)) {
+		DO_ODRADZANIA.add(e);
+	}
+
+	private static void dodajOdradzanie(Minecraft mc, Entity e) {
+		if (e.distanceTo(mc.player) > 30.0F) {
 			return;
 		}
-		AKTYWNE.put(-e.getId() - 1, new Smierc(e.getBoundingBox(), tyk, e instanceof LivingEntity le ? kolorBytu(le) : 0xB0B0B0, true));
+		int kolor = e instanceof LivingEntity le ? kolorBytu(le) : 0xB0B0B0;
+		if (Modul.PIKSELE_ODRADZANIE.wlaczony() && !AKTYWNE.containsKey(-e.getId() - 1)) {
+			AKTYWNE.put(-e.getId() - 1, new Smierc(e.getBoundingBox(), tyk, kolor, true, 0));
+		}
+		if (Modul.SLUP_SWIATLA.wlaczony() && !AKTYWNE.containsKey(-e.getId() - 2_000_001)) {
+			AKTYWNE.put(-e.getId() - 2_000_001, new Smierc(e.getBoundingBox(), tyk, kolor, true, 2));
+		}
 	}
 
 	public static void tick(Minecraft mc) {
@@ -156,24 +185,38 @@ public final class EfektyUmierania {
 			return;
 		}
 		tyk++;
+		if (mc.player.isDeadOrDying()) {
+			graczUmarl = true;
+		}
 		if (mc.level != ostatniSwiat) {
 			ostatniSwiat = mc.level;
 			tykZmianySwiata = tyk;
-			AKTYWNE.clear();
 		}
-		if (!Modul.PIKSELE.wlaczony() && !Modul.PIKSELE_ODRADZANIE.wlaczony()) {
+		for (Entity e : DO_ODRADZANIA) {
+			if (!e.isRemoved()) {
+				dodajOdradzanie(mc, e);
+			}
+		}
+		DO_ODRADZANIA.clear();
+		if (!Modul.PIKSELE.wlaczony() && !Modul.PIKSELE_ODRADZANIE.wlaczony() && !Modul.ROZPAD.wlaczony() && !Modul.SLUP_SWIATLA.wlaczony()) {
 			AKTYWNE.clear();
 			return;
 		}
 		AABB okolica = mc.player.getBoundingBox().inflate(40.0);
 		for (LivingEntity e : mc.level.getEntitiesOfClass(LivingEntity.class, okolica)) {
-			if (Modul.PIKSELE.wlaczony() && e != mc.player && e.isDeadOrDying() && !AKTYWNE.containsKey(e.getId())) {
-				AKTYWNE.put(e.getId(), new Smierc(e.getBoundingBox(), tyk, kolorBytu(e), false));
+			if ((Modul.PIKSELE.wlaczony() || Modul.ROZPAD.wlaczony()) && e != mc.player && e.isDeadOrDying()) {
+				smiercBytu(e);
 			}
 		}
 		Iterator<Smierc> it = AKTYWNE.values().iterator();
 		while (it.hasNext()) {
 			Smierc s = it.next();
+			if (s.rodzaj == 1 || s.rodzaj == 2) {
+				if (tyk - s.start >= (s.rodzaj == 1 ? 60 : 45)) {
+					it.remove();
+				}
+				continue;
+			}
 			int razem = s.komorki.size();
 			int sekunda = (tyk - s.start) / 20; // 0 = normalny, 1 = pierwsze 3 piksele uciekają...
 			int zniknelo = Math.max(0, (sekunda - 1) * PIKSELI_NA_SEKUNDE);
@@ -182,25 +225,122 @@ public final class EfektyUmierania {
 				continue;
 			}
 			int doDo = sekunda >= 1 ? Math.min(razem, zniknelo + PIKSELI_NA_SEKUNDE) : razem;
-			double postep = ((tyk - s.start) % 20) / 20.0;
+		}
+	}
+
+	/** Rysuje piksele bytu na ekranie (pozycje w świecie rzutowane na ekran, więc widzisz je tylko Ty). */
+	public static void rysuj(GuiGraphicsExtractor g, Minecraft mc, float pt) {
+		if (AKTYWNE.isEmpty() || mc.player == null) {
+			return;
+		}
+		for (Smierc s : AKTYWNE.values()) {
+			if (s.rodzaj == 1) {
+				rozpad(g, mc, pt, s);
+				continue;
+			}
+			if (s.rodzaj == 2) {
+				slup(g, mc, pt, s);
+				continue;
+			}
+			int razem = s.komorki.size();
+			int sekunda = (tyk - s.start) / 20;
+			int zniknelo = Math.max(0, (sekunda - 1) * PIKSELI_NA_SEKUNDE);
+			if (zniknelo >= razem) {
+				continue;
+			}
+			int doDo = sekunda >= 1 ? Math.min(razem, zniknelo + PIKSELI_NA_SEKUNDE) : razem;
+			double postep = (((tyk - s.start) % 20) + pt) / 20.0;
+			postep = Math.max(0.0, Math.min(1.0, postep));
 			if (!s.odwrotny) {
 				for (int i = zniknelo; i < razem; i++) {
 					int[] k = s.komorki.get(i);
 					boolean ucieka = sekunda >= 1 && i < doDo;
-					double y = s.y(k) + (ucieka ? UNIESIENIE * postep : 0.0);
-					piksel(mc, s.x(k), y, s.z(), s.kolor);
+					punkt(g, mc, pt, s.x(k), s.y(k) + (ucieka ? UNIESIENIE * postep : 0.0), s.z(k), k[2]);
 				}
 			} else {
-				// odradzanie: kolejność od dołu do góry; w sekundzie N 3 piksele spadają z wysokości +5 px na swoje miejsce
 				int przybyly = Math.max(0, (sekunda - 1) * PIKSELI_NA_SEKUNDE);
 				int przylatuje = sekunda >= 1 ? Math.min(razem, przybyly + PIKSELI_NA_SEKUNDE) : 0;
-				for (int i = 0; i < Math.min(razem, przylatuje); i++) {
+				for (int i = 0; i < przylatuje; i++) {
 					int[] k = s.komorki.get(razem - 1 - i);
 					boolean leci = i >= przybyly;
-					double y = s.y(k) + (leci ? UNIESIENIE * (1.0 - postep) : 0.0);
-					piksel(mc, s.x(k), y, s.z(), s.kolor);
+					punkt(g, mc, pt, s.x(k), s.y(k) + (leci ? UNIESIENIE * (1.0 - postep) : 0.0), s.z(k), k[2]);
 				}
 			}
 		}
+	}
+
+	/** Rozpad: przez 1 s byt jest normalny, potem jego piksele rozlatują się na boki i zanikają. */
+	private static void rozpad(GuiGraphicsExtractor g, Minecraft mc, float pt, Smierc s) {
+		double wiek = tyk - s.start + pt;
+		double t = wiek < 20 ? 0.0 : Math.min(1.0, (wiek - 20) / 40.0);
+		int alfa = (int) (255 * (1.0 - t));
+		if (alfa < 5) {
+			return;
+		}
+		for (int[] k : s.komorki) {
+			double kat = k[3] / 1000.0 * 2 * Math.PI;
+			double tempo = 0.5 + ((k[0] * 7 + k[1] * 13) % 1000) / 1000.0;
+			double d = t * tempo * 2.5;
+			double x = s.x(k) + Math.cos(kat) * d;
+			double y = s.y(k) + 0.3 * d;
+			double z = s.z(k) + Math.sin(kat) * d;
+			var a = Projekcja.rzut(mc, new Vec3(x, y, z), pt);
+			if (!a.przed()) {
+				continue;
+			}
+			var b = Projekcja.rzut(mc, new Vec3(x, y + PIKSEL, z), pt);
+			int rozmiar = Math.max(1, (int) Math.round(Math.abs(b.y() - a.y())));
+			int px = (int) Math.round(a.x()) - rozmiar / 2;
+			int py = (int) Math.round(a.y()) - rozmiar / 2;
+			g.fill(px, py, px + rozmiar, py + rozmiar, (alfa << 24) | k[2]);
+		}
+	}
+
+	/** Słup światła: jasna kolumna nad miejscem odrodzenia, która rośnie i gaśnie przez około 2 sekundy. */
+	private static void slup(GuiGraphicsExtractor g, Minecraft mc, float pt, Smierc s) {
+		double wiek = tyk - s.start + pt;
+		double obwiednia = Math.sin(Math.PI * Math.min(1.0, wiek / 45.0));
+		if (obwiednia <= 0.02) {
+			return;
+		}
+		double cx = (s.minX + s.maxX) / 2.0;
+		double cz = (s.minZ + s.maxZ) / 2.0;
+		Vec3 przod = mc.player.getViewVector(pt);
+		Vec3 prawo = new Vec3(-przod.z, 0, przod.x);
+		if (prawo.lengthSqr() < 1.0E-6) {
+			return;
+		}
+		prawo = prawo.normalize().scale(0.45);
+		double wysokosc = 10.0 * Math.min(1.0, wiek / 8.0);
+		int segmenty = 20;
+		for (int i = 0; i < segmenty; i++) {
+			double y1 = s.minY + wysokosc * i / segmenty;
+			double y2 = s.minY + wysokosc * (i + 1) / segmenty;
+			var l1 = Projekcja.rzut(mc, new Vec3(cx - prawo.x, y1, cz - prawo.z), pt);
+			var r1 = Projekcja.rzut(mc, new Vec3(cx + prawo.x, y1, cz + prawo.z), pt);
+			var l2 = Projekcja.rzut(mc, new Vec3(cx - prawo.x, y2, cz - prawo.z), pt);
+			var r2 = Projekcja.rzut(mc, new Vec3(cx + prawo.x, y2, cz + prawo.z), pt);
+			if (!l1.przed() || !r1.przed() || !l2.przed() || !r2.przed()) {
+				continue;
+			}
+			int x1 = (int) Math.round(Math.min(Math.min(l1.x(), r1.x()), Math.min(l2.x(), r2.x())));
+			int x2 = (int) Math.round(Math.max(Math.max(l1.x(), r1.x()), Math.max(l2.x(), r2.x())));
+			int ya = (int) Math.round(Math.min(l2.y(), l1.y()));
+			int yb = (int) Math.round(Math.max(l2.y(), l1.y()));
+			int a = (int) (255 * obwiednia * 0.45 * (1.0 - 0.8 * i / segmenty));
+			g.fill(x1, ya, x2, yb + 1, (a << 24) | 0xFFF0B0);
+		}
+	}
+
+	private static void punkt(GuiGraphicsExtractor g, Minecraft mc, float pt, double x, double y, double z, int rgb) {
+		var a = Projekcja.rzut(mc, new Vec3(x, y, z), pt);
+		if (!a.przed()) {
+			return;
+		}
+		var b = Projekcja.rzut(mc, new Vec3(x, y + PIKSEL, z), pt);
+		int rozmiar = Math.max(1, (int) Math.round(Math.abs(b.y() - a.y())));
+		int px = (int) Math.round(a.x()) - rozmiar / 2;
+		int py = (int) Math.round(a.y()) - rozmiar / 2;
+		g.fill(px, py, px + rozmiar, py + rozmiar, 0xFF000000 | rgb);
 	}
 }

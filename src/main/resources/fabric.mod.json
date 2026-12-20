@@ -8,6 +8,7 @@
 	"license": "MIT",
 	"icon": "assets/pteroclient/icon.png",
 	"environment": "client",
+	"mixins": ["pteroclient.mixins.json"],
 	"entrypoints": {
 		"client": ["com.example.pteroclient.PteroClientModClient"]
 	},

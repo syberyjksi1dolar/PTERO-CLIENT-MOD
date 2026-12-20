@@ -24,7 +24,7 @@ public final class EkwipunekHud {
 		try {
 			g.pose().translate((float) poz[0], (float) poz[1]);
 			g.pose().scale(skala, skala);
-			g.fill(0, 0, SZEROKOSC, WYSOKOSC, 0xAA000000);
+			Wyglad.panel(g, 0, 0, SZEROKOSC, WYSOKOSC, Wyglad.tlo(170));
 			var inv = mc.player.getInventory();
 			// plecak: sloty 9..35 (3 rzędy), pod nim hotbar: sloty 0..8
 			for (int i = 0; i < 36; i++) {

@@ -42,7 +42,7 @@ public final class KlawiaturaHud {
 	private static void rysujWnetrze(GuiGraphicsExtractor g, Minecraft mc, int krok, int szerokosc, int wysokosc) {
 		int x0 = 0;
 		int y0 = 0;
-		g.fill(x0, y0, x0 + szerokosc, y0 + wysokosc, TLO);
+		Wyglad.panel(g, x0, y0, szerokosc, wysokosc, Wyglad.tlo(255));
 		for (int r = 0; r < RZEDY.length; r++) {
 			String rzad = RZEDY[r];
 			for (int i = 0; i < rzad.length(); i++) {
@@ -57,7 +57,7 @@ public final class KlawiaturaHud {
 
 	private static void klawisz(GuiGraphicsExtractor g, Minecraft mc, int x, int y, int w, int h, String napis, int glfw) {
 		boolean wcisniety = InputConstants.isKeyDown(mc.getWindow(), glfw);
-		g.fill(x, y, x + w, y + h, wcisniety ? WCISNIETY : KLAWISZ_KOLOR);
+		g.fill(x, y, x + w, y + h, wcisniety ? Wyglad.akcent() : KLAWISZ_KOLOR);
 		if (!napis.isEmpty()) {
 			int tx = x + (w - mc.font.width(napis)) / 2;
 			g.text(mc.font, napis, tx, y + (h - 8) / 2, 0xFFFFFFFF, false);

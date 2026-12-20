@@ -28,6 +28,7 @@ public final class Efekty {
 	public static void uderzenie(Entity cel) {
 		ostatnieUderzenie = System.currentTimeMillis();
 		uderzony = cel;
+		PvpExtra.uderzenie(cel);
 		if (Modul.NIEBIESKIE_KWADRATY.wlaczony() && cel != null) {
 			Vec3 p = cel.position();
 			double w = cel.getBbWidth();

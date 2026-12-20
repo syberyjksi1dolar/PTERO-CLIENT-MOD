@@ -46,12 +46,12 @@ public final class EfektyHud {
 			g.pose().translate((float) poz[0], (float) poz[1]);
 			g.pose().scale(skala, skala);
 			if (lista.isEmpty()) {
-				g.fill(0, 0, SZEROKOSC, WIERSZ, 0xAA000000);
+				Wyglad.panel(g, 0, 0, SZEROKOSC, WIERSZ, Wyglad.tlo(170));
 				g.text(mc.font, "(brak efektów)", 4, 6, 0xFFAAAAAA, true);
 			}
 			int y = 0;
 			for (MobEffectInstance e : lista) {
-				g.fill(0, y, SZEROKOSC, y + WIERSZ - 1, 0xAA000000);
+				Wyglad.panel(g, 0, y, SZEROKOSC, WIERSZ - 1, Wyglad.tlo(170));
 				Identifier id = BuiltInRegistries.MOB_EFFECT.getKey(e.getEffect().value());
 				ikona(g, id, e, 2, y + 1);
 				String nazwa = e.getEffect().value().getDisplayName().getString() + " " + (e.getAmplifier() + 1);

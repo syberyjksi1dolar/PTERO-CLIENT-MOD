@@ -86,7 +86,7 @@ public final class InfoCelu {
 		}
 		int x = (int) gora.x() - szer / 2;
 		int y = (int) gora.y() - wys;
-		g.fill(x, y, x + szer, y + wys, 0xAA000000);
+		Wyglad.panel(g, x, y, szer, wys, Wyglad.tlo(170));
 		if (gracz) {
 			glowa(g, (AbstractClientPlayer) cel, x + 3, y + 3, 14);
 		}
