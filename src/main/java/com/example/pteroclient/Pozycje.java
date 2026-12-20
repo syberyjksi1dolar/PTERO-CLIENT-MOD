@@ -59,6 +59,51 @@ public final class Pozycje {
 		return new int[] { p[0], p[1], w, h };
 	}
 
+	public static boolean zablokowany(Element e) {
+		return Konfiguracja.liczba("poz." + e.name() + ".lock", 0) != 0;
+	}
+
+	public static void przelaczBlokade(Element e) {
+		Konfiguracja.ustawLiczbe("poz." + e.name() + ".lock", zablokowany(e) ? 0 : 1);
+		Konfiguracja.zapisz();
+	}
+
+	public static boolean przyciaganie() {
+		return Konfiguracja.liczba("przesuw.snap", 1) != 0;
+	}
+
+	public static void przelaczPrzyciaganie() {
+		Konfiguracja.ustawLiczbe("przesuw.snap", przyciaganie() ? 0 : 1);
+		Konfiguracja.zapisz();
+	}
+
+	/** Przyciąga pozycję do krawędzi ekranu, jego środka (w poziomie i pionie) oraz siatki 5 px. */
+	public static int[] przyciagnij(Minecraft mc, int x, int y, int szer, int wys) {
+		if (!przyciaganie()) {
+			return new int[] { x, y };
+		}
+		int w = mc.getWindow().getGuiScaledWidth();
+		int h = mc.getWindow().getGuiScaledHeight();
+		final int prog = 6;
+		int nx = Math.round(x / 5.0F) * 5;
+		int ny = Math.round(y / 5.0F) * 5;
+		if (Math.abs(x) <= prog) {
+			nx = 0;
+		} else if (Math.abs(x + szer - w) <= prog) {
+			nx = w - szer;
+		} else if (Math.abs(x + szer / 2 - w / 2) <= prog) {
+			nx = w / 2 - szer / 2;
+		}
+		if (Math.abs(y) <= prog) {
+			ny = 0;
+		} else if (Math.abs(y + wys - h) <= prog) {
+			ny = h - wys;
+		} else if (Math.abs(y + wys / 2 - h / 2) <= prog) {
+			ny = h / 2 - wys / 2;
+		}
+		return new int[] { nx, ny };
+	}
+
 	public static void ustaw(Element e, int x, int y) {
 		Konfiguracja.ustawLiczbe("poz." + e.name() + ".x", x);
 		Konfiguracja.ustawLiczbe("poz." + e.name() + ".y", y);

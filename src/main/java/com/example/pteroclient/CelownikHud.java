@@ -81,6 +81,9 @@ public final class CelownikHud {
 	}
 
 	public static void rysuj(GuiGraphicsExtractor g, Minecraft mc) {
+		if (Modul.OBRAZ_CELOWNIKA.wlaczony() && mc.screen == null && rysujObraz(g, mc)) {
+			return;
+		}
 		boolean naCelu = Modul.NIEBIESKI_CELOWNIK.wlaczony() && mc.crosshairPickEntity != null;
 		boolean naBloku = !naCelu && mc.crosshairPickEntity == null && kolorBlok() != 6 && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult
 				&& mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
@@ -94,7 +97,15 @@ public final class CelownikHud {
 		int t = grubosc();
 		int a = t / 2;          // przesunięcie, żeby kreska była wyśrodkowana
 		int c = kolor(idx, 0);
-		switch (styl()) {
+		int stylAkt = styl();
+		if (Modul.CELOWNIK_RUCH.wlaczony() && mc.player != null) {
+			if (!mc.player.onGround()) {
+				stylAkt = 4; // skok: kwadrat
+			} else if (mc.player.isSprinting()) {
+				stylAkt = 3; // sprint: okrąg
+			}
+		}
+		switch (stylAkt) {
 			case 0 -> { // plus z przerwą pośrodku
 				g.fill(cx - r, cy - a, cx - 2, cy - a + t, c);
 				g.fill(cx + 2, cy - a, cx + r + 1, cy - a + t, c);
@@ -149,5 +160,70 @@ public final class CelownikHud {
 			String t = String.format("%.1f m", d);
 			g.text(mc.font, t, cx + rozmiar() + 6, cy - 4, 0xFFFFFFFF, true);
 		}
+	}
+
+	// --- Własny obraz celownika: plik config/pteroclient_celownik.png (do 64x64 px), rysowany piksel po pikselu ---
+	private static int[][] obraz;
+	private static int obrazSzer;
+	private static int obrazWys;
+	private static long obrazPlikZmieniony = -1;
+	private static long obrazOstatniaProba;
+
+	private static void wczytajObraz() {
+		long teraz = System.currentTimeMillis();
+		if (teraz - obrazOstatniaProba < 2000) {
+			return;
+		}
+		obrazOstatniaProba = teraz;
+		java.nio.file.Path f = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("pteroclient_celownik.png");
+		try {
+			if (!java.nio.file.Files.exists(f)) {
+				obraz = null;
+				return;
+			}
+			long zm = java.nio.file.Files.getLastModifiedTime(f).toMillis();
+			if (zm == obrazPlikZmieniony && obraz != null) {
+				return;
+			}
+			java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(f.toFile());
+			if (img == null) {
+				return;
+			}
+			int w = Math.min(64, img.getWidth());
+			int h = Math.min(64, img.getHeight());
+			int[][] piksele = new int[h][w];
+			for (int y = 0; y < h; y++) {
+				for (int x = 0; x < w; x++) {
+					piksele[y][x] = img.getRGB(x, y);
+				}
+			}
+			obraz = piksele;
+			obrazSzer = w;
+			obrazWys = h;
+			obrazPlikZmieniony = zm;
+		} catch (java.io.IOException | RuntimeException e) {
+			obraz = null;
+			System.err.println("[PteroClientMod] Nie udało się wczytać celownika z pliku: " + e);
+		}
+	}
+
+	/** Zwraca true, jeśli narysowano obraz (wtedy zwykły celownik jest pomijany). */
+	private static boolean rysujObraz(GuiGraphicsExtractor g, Minecraft mc) {
+		wczytajObraz();
+		if (obraz == null) {
+			return false;
+		}
+		int x0 = mc.getWindow().getGuiScaledWidth() / 2 - obrazSzer / 2;
+		int y0 = mc.getWindow().getGuiScaledHeight() / 2 - obrazWys / 2;
+		for (int y = 0; y < obrazWys; y++) {
+			for (int x = 0; x < obrazSzer; x++) {
+				int argb = obraz[y][x];
+				if ((argb >>> 24) < 16) {
+					continue;
+				}
+				g.fill(x0 + x, y0 + y, x0 + x + 1, y0 + y + 1, argb);
+			}
+		}
+		return true;
 	}
 }

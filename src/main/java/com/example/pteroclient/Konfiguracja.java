@@ -43,6 +43,14 @@ public final class Konfiguracja {
 		}
 	}
 
+	public static String tekst(String klucz, String domyslny) {
+		return P.getProperty(klucz, domyslny);
+	}
+
+	public static void ustawTekst(String klucz, String wartosc) {
+		P.setProperty(klucz, wartosc);
+	}
+
 	public static boolean ma(String klucz) {
 		return P.containsKey(klucz);
 	}

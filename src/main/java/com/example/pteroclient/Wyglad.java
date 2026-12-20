@@ -30,6 +30,7 @@ public final class Wyglad {
 	public static void nastepnyZestaw() {
 		int z = (Konfiguracja.ma("wyglad.zestaw") ? zestaw() + 1 : 0) % ZESTAWY.length;
 		Konfiguracja.ustawLiczbe("wyglad.zestaw", z);
+		Konfiguracja.usun("wyglad.tloRGB");
 		Konfiguracja.ustawLiczbe("wyglad.motyw", ZESTAWY[z][0]);
 		Konfiguracja.ustawLiczbe("wyglad.akcentRGB", ZESTAWY[z][1]);
 		Konfiguracja.ustawLiczbe("wyglad.zaokr", ZESTAWY[z][2]);
@@ -37,6 +38,84 @@ public final class Wyglad {
 	}
 
 	/** Własny kolor akcentu (RGB) z suwaków; -1 = użyj koloru z listy. */
+	public static boolean teczowy() {
+		return Konfiguracja.liczba("wyglad.teczowy", 0) != 0;
+	}
+
+	public static void przelaczTeczowy() {
+		Konfiguracja.ustawLiczbe("wyglad.teczowy", teczowy() ? 0 : 1);
+		Konfiguracja.zapisz();
+	}
+
+	// --- Własne zestawy motywów zapisane pod nazwą (do 6) ---
+	public static final int MAX_ZESTAWOW = 6;
+
+	public static int liczbaZestawow() {
+		return Math.max(0, Math.min(MAX_ZESTAWOW, Konfiguracja.liczba("zestawy.n", 0)));
+	}
+
+	public static String nazwaZestawu(int i) {
+		return Konfiguracja.tekst("zestaw." + i + ".nazwa", "?");
+	}
+
+	public static void zapiszZestaw(String nazwa) {
+		String n = nazwa == null || nazwa.isBlank() ? "Zestaw " + (liczbaZestawow() + 1) : nazwa.trim();
+		int ile = liczbaZestawow();
+		int i = ile;
+		for (int k = 0; k < ile; k++) { // ta sama nazwa nadpisuje istniejący zestaw
+			if (nazwaZestawu(k).equalsIgnoreCase(n)) {
+				i = k;
+			}
+		}
+		if (i >= MAX_ZESTAWOW) {
+			return; // brak miejsca
+		}
+		Konfiguracja.ustawTekst("zestaw." + i + ".nazwa", n);
+		Konfiguracja.ustawLiczbe("zestaw." + i + ".motyw", motyw());
+		Konfiguracja.ustawLiczbe("zestaw." + i + ".rgb", akcentRgb() >= 0 ? akcentRgb() : AKCENTY[akcentIdx()]);
+		Konfiguracja.ustawLiczbe("zestaw." + i + ".tlo", tloRgb());
+		Konfiguracja.ustawLiczbe("zestaw." + i + ".zaokr", zaokraglenie());
+		Konfiguracja.ustawLiczbe("zestaw." + i + ".przezr", przezroczystosc());
+		Konfiguracja.ustawLiczbe("zestaw." + i + ".teczowy", teczowy() ? 1 : 0);
+		if (i == ile) {
+			Konfiguracja.ustawLiczbe("zestawy.n", ile + 1);
+		}
+		Konfiguracja.zapisz();
+	}
+
+	public static void wczytajZestaw(int i) {
+		if (i < 0 || i >= liczbaZestawow()) {
+			return;
+		}
+		Konfiguracja.ustawLiczbe("wyglad.motyw", Konfiguracja.liczba("zestaw." + i + ".motyw", 0));
+		Konfiguracja.ustawLiczbe("wyglad.akcentRGB", Konfiguracja.liczba("zestaw." + i + ".rgb", 0x2D7DFF));
+		int tlo = Konfiguracja.liczba("zestaw." + i + ".tlo", -1);
+		if (tlo >= 0) {
+			Konfiguracja.ustawLiczbe("wyglad.tloRGB", tlo);
+		} else {
+			Konfiguracja.usun("wyglad.tloRGB");
+		}
+		Konfiguracja.ustawLiczbe("wyglad.zaokr", Konfiguracja.liczba("zestaw." + i + ".zaokr", 0));
+		Konfiguracja.ustawLiczbe("wyglad.przezr", Konfiguracja.liczba("zestaw." + i + ".przezr", 100));
+		Konfiguracja.ustawLiczbe("wyglad.teczowy", Konfiguracja.liczba("zestaw." + i + ".teczowy", 0));
+		Konfiguracja.zapisz();
+	}
+
+	public static void usunZestaw(int i) {
+		int ile = liczbaZestawow();
+		if (i < 0 || i >= ile) {
+			return;
+		}
+		for (int k = i; k < ile - 1; k++) { // przesuwamy kolejne zestawy w górę
+			for (String pole : new String[] { "motyw", "rgb", "tlo", "zaokr", "przezr", "teczowy" }) {
+				Konfiguracja.ustawLiczbe("zestaw." + k + "." + pole, Konfiguracja.liczba("zestaw." + (k + 1) + "." + pole, 0));
+			}
+			Konfiguracja.ustawTekst("zestaw." + k + ".nazwa", nazwaZestawu(k + 1));
+		}
+		Konfiguracja.ustawLiczbe("zestawy.n", ile - 1);
+		Konfiguracja.zapisz();
+	}
+
 	public static int akcentRgb() {
 		return Konfiguracja.ma("wyglad.akcentRGB") ? (Konfiguracja.liczba("wyglad.akcentRGB", 0x2D7DFF) & 0xFFFFFF) : -1;
 	}
@@ -67,6 +146,7 @@ public final class Wyglad {
 	}
 
 	public static void nastepnyMotyw() {
+		Konfiguracja.usun("wyglad.tloRGB");
 		Konfiguracja.ustawLiczbe("wyglad.motyw", (motyw() + 1) % MOTYWY.length);
 		Konfiguracja.zapisz();
 	}
@@ -101,17 +181,99 @@ public final class Wyglad {
 
 	/** Kolor akcentu (np. wciśnięty klawisz, pasek powiadomienia) z pełną nieprzezroczystością. */
 	public static int akcent() {
+		if (teczowy()) {
+			return java.awt.Color.HSBtoRGB((System.currentTimeMillis() % 4000) / 4000.0F, 0.85F, 1.0F) | 0xFF000000;
+		}
 		return 0xFF000000 | (akcentRgb() >= 0 ? akcentRgb() : AKCENTY[akcentIdx()]);
 	}
 
 	/** Kolor tła panelu; bazowaAlfa to nieprzezroczystość panelu przy 100% (255 = pełny, 170 = lekko przezroczysty). */
 	public static int tlo(int bazowaAlfa) {
 		int a = Math.max(0, Math.min(255, bazowaAlfa * przezroczystosc() / 100));
-		return (a << 24) | MOTYWY[motyw()];
+		return (a << 24) | tloRgbAktualne();
+	}
+
+	/** Własny kolor tła panelu (RGB) z suwaków; -1 = kolor z motywu. */
+	public static int tloRgb() {
+		return Konfiguracja.ma("wyglad.tloRGB") ? (Konfiguracja.liczba("wyglad.tloRGB", 0) & 0xFFFFFF) : -1;
+	}
+
+	public static int tloRgbAktualne() {
+		return tloRgb() >= 0 ? tloRgb() : MOTYWY[motyw()];
+	}
+
+	public static int tloSkladowa(int numer) {
+		return (tloRgbAktualne() >> (16 - 8 * numer)) & 255;
+	}
+
+	public static void ustawTloSkladowa(int numer, int wartosc) {
+		int c = tloRgbAktualne();
+		int maska = 255 << (16 - 8 * numer);
+		c = (c & ~maska) | (Math.max(0, Math.min(255, wartosc)) << (16 - 8 * numer));
+		Konfiguracja.ustawLiczbe("wyglad.tloRGB", c);
+		Konfiguracja.zapisz();
+	}
+
+	// --- Obramowanie paneli w kolorze akcentu: 0 = brak, 1 = 1 px, 2 = 2 px ---
+	public static int ramka() {
+		return Math.max(0, Math.min(2, Konfiguracja.liczba("wyglad.ramka", 0)));
+	}
+
+	public static void nastepnaRamka() {
+		Konfiguracja.ustawLiczbe("wyglad.ramka", (ramka() + 1) % 3);
+		Konfiguracja.zapisz();
+	}
+
+	// --- Eksport i import motywu jako tekst ---
+	public static String eksport() {
+		return String.format("PCM1;%d;%d;%d;%d;%d;%d;%d", motyw(), akcentRgb() >= 0 ? akcentRgb() : AKCENTY[akcentIdx()], tloRgb(),
+				zaokraglenie(), przezroczystosc(), teczowy() ? 1 : 0, ramka());
+	}
+
+	/** Wczytuje motyw z tekstu utworzonego przez eksport(); zwraca false, jeśli tekst jest nieprawidłowy. */
+	public static boolean importuj(String tekst) {
+		try {
+			String[] p = tekst.trim().split(";");
+			if (p.length != 8 || !p[0].equals("PCM1")) {
+				return false;
+			}
+			int[] v = new int[7];
+			for (int i = 0; i < 7; i++) {
+				v[i] = Integer.parseInt(p[i + 1].trim());
+			}
+			Konfiguracja.ustawLiczbe("wyglad.motyw", Math.max(0, Math.min(MOTYWY.length - 1, v[0])));
+			Konfiguracja.ustawLiczbe("wyglad.akcentRGB", v[1] & 0xFFFFFF);
+			if (v[2] >= 0) {
+				Konfiguracja.ustawLiczbe("wyglad.tloRGB", v[2] & 0xFFFFFF);
+			} else {
+				Konfiguracja.usun("wyglad.tloRGB");
+			}
+			Konfiguracja.ustawLiczbe("wyglad.zaokr", Math.max(0, Math.min(12, v[3])));
+			Konfiguracja.ustawLiczbe("wyglad.przezr", Math.max(10, Math.min(100, v[4])));
+			Konfiguracja.ustawLiczbe("wyglad.teczowy", v[5] != 0 ? 1 : 0);
+			Konfiguracja.ustawLiczbe("wyglad.ramka", Math.max(0, Math.min(2, v[6])));
+			Konfiguracja.zapisz();
+			return true;
+		} catch (RuntimeException e) {
+			return false;
+		}
 	}
 
 	/** Prostokąt z zaokrąglonymi rogami (zaokrąglenie z ustawień). */
 	public static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h, int argb) {
+		panelBezRamki(g, x, y, w, h, argb);
+		int b = ramka();
+		if (b > 0 && (argb >>> 24) > 16) {
+			int r = Math.min(zaokraglenie(), Math.min(w, h) / 2);
+			int k = (Math.max(32, argb >>> 24) << 24) | (akcent() & 0xFFFFFF);
+			g.fill(x + r, y, x + w - r, y + b, k);
+			g.fill(x + r, y + h - b, x + w - r, y + h, k);
+			g.fill(x, y + r, x + b, y + h - r, k);
+			g.fill(x + w - b, y + r, x + w, y + h - r, k);
+		}
+	}
+
+	private static void panelBezRamki(GuiGraphicsExtractor g, int x, int y, int w, int h, int argb) {
 		int r = Math.min(zaokraglenie(), Math.min(w, h) / 2);
 		if (r <= 0) {
 			g.fill(x, y, x + w, y + h, argb);

@@ -21,7 +21,8 @@ public final class Powiadomienia {
 		ZDOBYTO("Zdobycie przedmiotu"),
 		UTRACONO("Utrata przedmiotu"),
 		GLOD("Niski głód"),
-		GRACZ("Gracz w pobliżu");
+		GRACZ("Gracz w pobliżu"),
+		UDERZENIE("Ktoś Cię uderzył");
 
 		public final String nazwa;
 
@@ -57,6 +58,7 @@ public final class Powiadomienia {
 	private static boolean hpNiskie;
 	private static final boolean[] ZBROJA_NISKA = new boolean[4];
 	private static boolean glodNiski;
+	private static float poprzednieHp = -1;
 	private static final java.util.Set<Integer> BLISKO = new java.util.HashSet<>();
 	private static Object ostatniSwiat;
 	private static int tykSwiata;
@@ -77,6 +79,38 @@ public final class Powiadomienia {
 	public static void nastepna(int[] t, String klucz, int domyslna) {
 		Konfiguracja.ustawLiczbe(klucz, t[(indeks(t, klucz, domyslna) + 1) % t.length]);
 		Konfiguracja.zapisz();
+	}
+
+	public static final String[] DZWIEKI = { "wył", "kliknięcie", "orb", "dzwonek" };
+
+	public static int dzwiek() {
+		return Math.max(0, Math.min(DZWIEKI.length - 1, Konfiguracja.liczba("pow.dzwiek", 0)));
+	}
+
+	public static void nastepnyDzwiek() {
+		Konfiguracja.ustawLiczbe("pow.dzwiek", (dzwiek() + 1) % DZWIEKI.length);
+		Konfiguracja.zapisz();
+		zagrajDzwiek();
+	}
+
+	private static void zagrajDzwiek() {
+		int d = dzwiek();
+		if (d == 0) {
+			return;
+		}
+		try {
+			var mc = Minecraft.getInstance();
+			var gestor = mc.getSoundManager();
+			if (d == 1) {
+				gestor.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+			} else if (d == 2) {
+				gestor.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F));
+			} else {
+				gestor.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME, 1.0F));
+			}
+		} catch (RuntimeException e) {
+			// dźwięk jest dodatkiem, brak nie przeszkadza
+		}
 	}
 
 	public static int czas() {
@@ -113,6 +147,7 @@ public final class Powiadomienia {
 			return;
 		}
 		LISTA.add(new Wpis(tekst, kolor, System.currentTimeMillis()));
+		zagrajDzwiek();
 		while (LISTA.size() > 6) {
 			LISTA.remove(0);
 		}
@@ -125,6 +160,7 @@ public final class Powiadomienia {
 	public static void tick(Minecraft mc) {
 		if (mc.player == null || mc.level == null) {
 			maSnapshot = false;
+			poprzednieHp = -1;
 			return;
 		}
 		tyk++;
@@ -138,11 +174,21 @@ public final class Powiadomienia {
 			maSnapshot = false;
 			return;
 		}
+		// Ktoś Cię uderzył: spadek zdrowia, od kogo (jeśli gra zna sprawcę) i ile HP.
+		float hpTeraz = mc.player.getHealth();
+		if (poprzednieHp >= 0 && hpTeraz < poprzednieHp - 0.01F && tyk - tykSwiata > 40) {
+			var sprawca = mc.player.getLastHurtByMob();
+			String kto = sprawca != null ? sprawca.getName().getString() : "nieznane źródło";
+			dodaj(Typ.UDERZENIE, String.format("-%.1f HP od: %s", poprzednieHp - hpTeraz, kto), 0xFFFF5555);
+			Historia.dodaj(Historia.Typ.UDERZYL_MNIE, kto, poprzednieHp - hpTeraz);
+		}
+		poprzednieHp = hpTeraz;
 		// Niskie HP: ostrzeżenie raz, gdy zdrowie spadnie poniżej progu (ponownie po wyleczeniu powyżej).
 		float serca = mc.player.getHealth() / 2.0F;
 		boolean niskie = serca <= progHp();
 		if (niskie && !hpNiskie) {
 			dodaj(Typ.HP, String.format("Niskie HP: %.1f serc!", serca), 0xFFFF5555);
+			Dzwieki.zagraj(Dzwieki.Zdarzenie.NISKIE_HP);
 		}
 		hpNiskie = niskie;
 		// Głód: ostrzeżenie raz, gdy poziom jedzenia spadnie do 6 (3 udka) lub niżej.

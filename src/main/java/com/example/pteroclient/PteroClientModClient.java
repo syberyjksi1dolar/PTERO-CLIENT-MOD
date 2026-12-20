@@ -27,6 +27,7 @@ public class PteroClientModClient implements ClientModInitializer {
 	private static final int OTWORZ_GUI = 46; // GLFW_KEY_PERIOD = '.'
 	private static final Deque<Long> KLIKNIECIA = new ArrayDeque<>();
 	private static boolean kropkaBylaWcisnieta;
+	static final long START = System.currentTimeMillis();
 	private static boolean lpmBylWcisniety;
 
 	@Override
@@ -64,6 +65,9 @@ public class PteroClientModClient implements ClientModInitializer {
 		boolean lpm = mc.options.keyAttack.isDown();
 		if (lpm && !lpmBylWcisniety) {
 			KLIKNIECIA.addLast(System.currentTimeMillis());
+			if (mc.screen == null) {
+				PvpExtra.proba();
+			}
 		}
 		lpmBylWcisniety = lpm;
 		long teraz = System.currentTimeMillis();
@@ -114,6 +118,47 @@ public class PteroClientModClient implements ClientModInitializer {
 		java.util.List<Linia> linie = new java.util.ArrayList<>();
 		if (Modul.CPS.wlaczony()) {
 			linie.add(new Linia("CPS: " + KLIKNIECIA.size(), 0xFFFFFFFF));
+		}
+		if (Modul.OSTATNI_ZABITY.wlaczony()) {
+			linie.add(new Linia("Zabity: " + PvpExtra.ostatniZabity(), 0xFFFF5555));
+		}
+		if (Modul.CELNOSC.wlaczony()) {
+			linie.add(new Linia("Celność: " + PvpExtra.celnosc(), 0xFFFFFFFF));
+		}
+		if (Modul.ZEGAR.wlaczony()) {
+			long s = (System.currentTimeMillis() - START) / 1000;
+			linie.add(new Linia(String.format("Czas: %d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60), 0xFFFFFFFF));
+		}
+		if (Modul.PING.wlaczony()) {
+			int ping = 0;
+			var polaczenie = mc.getConnection();
+			if (polaczenie != null) {
+				var info = polaczenie.getPlayerInfo(mc.player.getUUID());
+				ping = info == null ? 0 : info.getLatency();
+			}
+			linie.add(new Linia("Ping: " + ping + " ms", 0xFFFFFFFF));
+		}
+		if (Modul.LICZNIK_ZABOJSTW.wlaczony()) {
+			linie.add(new Linia("Zabójstwa: " + PvpExtra.zabojstwa(), 0xFFFF5555));
+		}
+		if (Modul.LICZNIK_ITEMOW.wlaczony()) {
+			int totemy = 0;
+			int perly = 0;
+			int jablka = 0;
+			var inv = mc.player.getInventory();
+			for (int i = 0; i < inv.getContainerSize(); i++) {
+				ItemStack st = inv.getItem(i);
+				if (st.is(Items.TOTEM_OF_UNDYING)) {
+					totemy += st.getCount();
+				} else if (st.is(Items.ENDER_PEARL)) {
+					perly += st.getCount();
+				} else if (st.is(Items.GOLDEN_APPLE) || st.is(Items.ENCHANTED_GOLDEN_APPLE)) {
+					jablka += st.getCount();
+				}
+			}
+			linie.add(new Linia("x" + totemy, 0xFFFFFFFF, new ItemStack(Items.TOTEM_OF_UNDYING)));
+			linie.add(new Linia("x" + perly, 0xFFFFFFFF, new ItemStack(Items.ENDER_PEARL)));
+			linie.add(new Linia("x" + jablka, 0xFFFFFFFF, new ItemStack(Items.GOLDEN_APPLE)));
 		}
 		if (Modul.LICZNIK_COMBO.wlaczony()) {
 			linie.add(new Linia("Combo: " + PvpExtra.combo(), 0xFFFFAA33));
@@ -186,7 +231,8 @@ public class PteroClientModClient implements ClientModInitializer {
 		}
 		Pozycje.BAZA_SZER[0] = szerL;
 		Pozycje.BAZA_WYS[0] = wysL;
-		Pozycje.WLACZONY[0] = Modul.CPS.wlaczony() || Modul.FPS.wlaczony() || Modul.KOORDYNATY.wlaczony() || Modul.ZBROJA.wlaczony() || Modul.PERLA.wlaczony() || Modul.LICZNIK_COMBO.wlaczony();
+		Pozycje.WLACZONY[0] = Modul.CPS.wlaczony() || Modul.FPS.wlaczony() || Modul.KOORDYNATY.wlaczony() || Modul.ZBROJA.wlaczony() || Modul.PERLA.wlaczony() || Modul.LICZNIK_COMBO.wlaczony() || Modul.LICZNIK_ZABOJSTW.wlaczony() || Modul.LICZNIK_ITEMOW.wlaczony()
+				|| Modul.OSTATNI_ZABITY.wlaczony() || Modul.CELNOSC.wlaczony() || Modul.ZEGAR.wlaczony() || Modul.PING.wlaczony();
 		Pozycje.BAZA_SZER[1] = KlawiaturaHud.SZEROKOSC;
 		Pozycje.BAZA_WYS[1] = KlawiaturaHud.WYSOKOSC;
 		Pozycje.WLACZONY[1] = Modul.KLAWIATURA.wlaczony();
@@ -201,6 +247,7 @@ public class PteroClientModClient implements ClientModInitializer {
 		EkwipunekHud.rysuj(g, mc);
 		EfektyHud.rysuj(g, mc, edytor);
 		Powiadomienia.rysuj(g, mc);
+		Kompas.rysuj(g, mc);
 
 		if (edytor) {
 			edytor(g, mc);
@@ -209,7 +256,7 @@ public class PteroClientModClient implements ClientModInitializer {
 
 	/** Rysuje ramki edytora; przeciąganie obsługuje PrzesuwanieScreen (zdarzenia myszy ekranu). */
 	private static void edytor(GuiGraphicsExtractor g, Minecraft mc) {
-		g.text(mc.font, "Przeciągnij element, aby go przesunąć. Najedź na obrys i przeciągnij, aby zmienić rozmiar. ESC = zapisz i wyjdź.",
+		g.text(mc.font, "Przeciągnij element, aby go przesunąć. Obrys = zmiana rozmiaru. PPM = blokada. Ctrl+Z = cofnij. ESC = zapisz i wyjdź.",
 				6, 4, 0xFFFFFFFF, true);
 		Pozycje.Element[] el = Pozycje.Element.values();
 		for (int i = 0; i < el.length; i++) {
@@ -225,7 +272,13 @@ public class PteroClientModClient implements ClientModInitializer {
 			g.fill(r[0] - 1, r[1] + r[3], r[0] + r[2] + 1, r[1] + r[3] + 1, kolor);
 			g.fill(r[0] - 1, r[1], r[0], r[1] + r[3], kolor);
 			g.fill(r[0] + r[2], r[1], r[0] + r[2] + 1, r[1] + r[3], kolor);
-			g.text(mc.font, el[i].nazwa + " " + Math.round(Pozycje.skala(el[i]) * 100) + "%" + (el[i] == PrzesuwanieScreen.wybrany ? " [wpisz 10-250 + Enter: " + PrzesuwanieScreen.bufor + "_]" : "") + (wlaczony ? "" : " (wyłączony)"), r[0], r[1] - 11, kolor, true);
+			g.text(mc.font, el[i].nazwa + " " + Math.round(Pozycje.skala(el[i]) * 100) + "%" + (el[i] == PrzesuwanieScreen.wybrany ? " [wpisz 10-250 + Enter: " + PrzesuwanieScreen.bufor + "_]" : "") + (Pozycje.zablokowany(el[i]) ? " (zablokowany)" : "") + (wlaczony ? "" : " (wyłączony)"), r[0], r[1] - 11, kolor, true);
+			if (aktywny && PrzesuwanieScreen.tryb == 1) { // odległości od krawędzi ekranu podczas przeciągania
+				int sw = mc.getWindow().getGuiScaledWidth();
+				int sh = mc.getWindow().getGuiScaledHeight();
+				String odl = "L " + r[0] + "  P " + (sw - r[0] - r[2]) + "  G " + r[1] + "  D " + (sh - r[1] - r[3]);
+				g.text(mc.font, odl, r[0], r[1] + r[3] + 4, 0xFF55FF55, true);
+			}
 		}
 	}
 }

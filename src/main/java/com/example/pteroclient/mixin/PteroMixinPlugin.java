@@ -34,7 +34,23 @@ public class PteroMixinPlugin implements IMixinConfigPlugin {
 				System.err.println("[PteroClientMod] Mixin ruchu miecza pominięty: nie znaleziono klasy ItemInHandRenderer.");
 				return false;
 			}
-			String tekst = new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+			byte[] bajty = in.readAllBytes();
+			try {
+				// Diagnostyka: wypisz do logu metody renderera ręki o interesujących nazwach (pomaga dopasować mixin do tej wersji gry).
+				new org.objectweb.asm.ClassReader(bajty).accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+					@Override
+					public org.objectweb.asm.MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] exc) {
+						String n = name.toLowerCase();
+						if (n.contains("transform") || n.contains("attack") || n.contains("swing") || n.contains("renderarm") || n.contains("renderplayerarm")) {
+							System.err.println("[PteroClientMod] ItemInHandRenderer metoda: " + name + desc);
+						}
+						return null;
+					}
+				}, org.objectweb.asm.ClassReader.SKIP_CODE);
+			} catch (RuntimeException e) {
+				System.err.println("[PteroClientMod] Diagnostyka ItemInHandRenderer nie powiodła się: " + e);
+			}
+			String tekst = new String(bajty, StandardCharsets.ISO_8859_1);
 			boolean metoda = tekst.contains(METODA);
 			boolean opis = tekst.contains(OPIS);
 			if (!metoda || !opis) {
