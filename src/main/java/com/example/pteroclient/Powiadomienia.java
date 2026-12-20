@@ -102,11 +102,11 @@ public final class Powiadomienia {
 			var mc = Minecraft.getInstance();
 			var gestor = mc.getSoundManager();
 			if (d == 1) {
-				gestor.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+				gestor.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1.0F));
 			} else if (d == 2) {
 				gestor.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F));
 			} else {
-				gestor.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME, 1.0F));
+				gestor.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME.value(), 1.0F));
 			}
 		} catch (RuntimeException e) {
 			// dźwięk jest dodatkiem, brak nie przeszkadza
