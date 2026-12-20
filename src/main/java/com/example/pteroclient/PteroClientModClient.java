@@ -14,6 +14,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -70,6 +71,7 @@ public class PteroClientModClient implements ClientModInitializer {
 		}
 
 		Efekty.tickCel(mc);
+		PrzesuwanieScreen.tick(mc);
 
 		// Toggle Sprint: sprint włączony na stałe, gdy idziesz do przodu.
 		if (Modul.TOGGLE_SPRINT.wlaczony() && mc.screen == null) {
@@ -77,7 +79,14 @@ public class PteroClientModClient implements ClientModInitializer {
 		}
 	}
 
-	private record Linia(String tekst, int kolor) {
+	private record Linia(String tekst, int kolor, ItemStack ikona) {
+		Linia(String tekst, int kolor) {
+			this(tekst, kolor, ItemStack.EMPTY);
+		}
+
+		int wysokosc() {
+			return ikona.isEmpty() ? 11 : 17;
+		}
 	}
 
 
@@ -107,22 +116,31 @@ public class PteroClientModClient implements ClientModInitializer {
 		}
 		if (Modul.ZBROJA.wlaczony()) {
 			EquipmentSlot[] sloty = { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
-			String[] nazwy = { "Hełm", "Napierśnik", "Spodnie", "Buty" };
-			for (int i = 0; i < sloty.length; i++) {
-				ItemStack s = mc.player.getItemBySlot(sloty[i]);
+			for (EquipmentSlot slot : sloty) {
+				ItemStack s = mc.player.getItemBySlot(slot);
 				if (s.isEmpty()) {
 					continue;
 				}
-				String tekst = nazwy[i] + ": ";
+				String tekst = s.getHoverName().getString();
 				int kolor = 0xFFFFFFFF;
 				if (s.getMaxDamage() > 0) {
 					int zostalo = s.getMaxDamage() - s.getDamageValue();
-					tekst += zostalo + "/" + s.getMaxDamage();
+					tekst += " - " + zostalo + "/" + s.getMaxDamage();
 					kolor = zostalo * 4 < s.getMaxDamage() ? 0xFFFF5555 : 0xFFFFFFFF;
 				} else {
-					tekst += "niezniszczalny";
+					tekst += " - niezniszczalny";
 				}
-				linie.add(new Linia(tekst, kolor));
+				linie.add(new Linia(tekst, kolor, s));
+			}
+		}
+		if (Modul.PERLA.wlaczony()) {
+			ItemStack p1 = mc.player.getMainHandItem();
+			ItemStack p2 = mc.player.getOffhandItem();
+			if (p1.is(Items.ENDER_PEARL)) {
+				linie.add(new Linia("x" + p1.getCount() + " (1. ręka)", 0xFFFFFFFF, p1));
+			}
+			if (p2.is(Items.ENDER_PEARL)) {
+				linie.add(new Linia("x" + p2.getCount() + " (2. ręka)", 0xFFFFFFFF, p2));
 			}
 		}
 		if (edytor && linie.isEmpty()) {
@@ -130,9 +148,13 @@ public class PteroClientModClient implements ClientModInitializer {
 		}
 		int szerL = 10;
 		for (Linia l : linie) {
-			szerL = Math.max(szerL, mc.font.width(l.tekst()));
+			szerL = Math.max(szerL, mc.font.width(l.tekst()) + (l.ikona().isEmpty() ? 0 : 18));
 		}
-		int wysL = Math.max(11, linie.size() * 11);
+		int wysL = 11;
+		for (Linia l : linie) {
+			wysL += l.wysokosc();
+		}
+		wysL = Math.max(11, wysL - 11);
 		float skalaL = Pozycje.skala(Pozycje.Element.LISTA);
 		int[] pL = Pozycje.pobierz(mc, Pozycje.Element.LISTA, Math.round(szerL * skalaL), Math.round(wysL * skalaL));
 		g.pose().pushMatrix();
@@ -141,15 +163,20 @@ public class PteroClientModClient implements ClientModInitializer {
 			g.pose().scale(skalaL, skalaL);
 			int y = 0;
 			for (Linia l : linie) {
-				g.text(mc.font, l.tekst(), 0, y, l.kolor(), true);
-				y += 11;
+				if (l.ikona().isEmpty()) {
+					g.text(mc.font, l.tekst(), 0, y, l.kolor(), true);
+				} else {
+					g.item(l.ikona(), 0, y);
+					g.text(mc.font, l.tekst(), 18, y + 4, l.kolor(), true);
+				}
+				y += l.wysokosc();
 			}
 		} finally {
 			g.pose().popMatrix();
 		}
 		Pozycje.BAZA_SZER[0] = szerL;
 		Pozycje.BAZA_WYS[0] = wysL;
-		Pozycje.WLACZONY[0] = Modul.CPS.wlaczony() || Modul.FPS.wlaczony() || Modul.KOORDYNATY.wlaczony() || Modul.ZBROJA.wlaczony();
+		Pozycje.WLACZONY[0] = Modul.CPS.wlaczony() || Modul.FPS.wlaczony() || Modul.KOORDYNATY.wlaczony() || Modul.ZBROJA.wlaczony() || Modul.PERLA.wlaczony();
 		Pozycje.BAZA_SZER[1] = KlawiaturaHud.SZEROKOSC;
 		Pozycje.BAZA_WYS[1] = KlawiaturaHud.WYSOKOSC;
 		Pozycje.WLACZONY[1] = Modul.KLAWIATURA.wlaczony();
@@ -162,6 +189,7 @@ public class PteroClientModClient implements ClientModInitializer {
 		KlawiaturaHud.rysuj(g, mc);
 		MyszHud.rysuj(g, mc);
 		EkwipunekHud.rysuj(g, mc);
+		EfektyHud.rysuj(g, mc, edytor);
 
 		if (edytor) {
 			edytor(g, mc);
@@ -186,7 +214,7 @@ public class PteroClientModClient implements ClientModInitializer {
 			g.fill(r[0] - 1, r[1] + r[3], r[0] + r[2] + 1, r[1] + r[3] + 1, kolor);
 			g.fill(r[0] - 1, r[1], r[0], r[1] + r[3], kolor);
 			g.fill(r[0] + r[2], r[1], r[0] + r[2] + 1, r[1] + r[3], kolor);
-			g.text(mc.font, el[i].nazwa + " " + Math.round(Pozycje.skala(el[i]) * 100) + "%" + (wlaczony ? "" : " (wyłączony)"), r[0], r[1] - 11, kolor, true);
+			g.text(mc.font, el[i].nazwa + " " + Math.round(Pozycje.skala(el[i]) * 100) + "%" + (el[i] == PrzesuwanieScreen.wybrany ? " [wpisz 10-250 + Enter: " + PrzesuwanieScreen.bufor + "_]" : "") + (wlaczony ? "" : " (wyłączony)"), r[0], r[1] - 11, kolor, true);
 		}
 	}
 }

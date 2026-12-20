@@ -16,13 +16,18 @@ public class ModulyScreen extends Screen {
 		return Component.literal(m.nazwa + ": " + (m.wlaczony() ? "WŁĄCZONY" : "wyłączony"));
 	}
 
+	private static String nazwaKoloruBloku() {
+		int k = CelownikHud.kolorBlok();
+		return k == 6 ? CelownikHud.JAK_ZWYKLY : CelownikHud.KOLORY_NAZWY[k];
+	}
+
 	@Override
 	protected void init() {
 		Modul.Zakladka[] zakladki = Modul.Zakladka.values();
 		int szerZ = 70;
 		int odstep = 4;
 		int xZ = this.width / 2 - (zakladki.length * (szerZ + odstep) - odstep) / 2;
-		int yZ = this.height / 4 - 30;
+		int yZ = Math.max(4, this.height / 6 - 26);
 		for (int i = 0; i < zakladki.length; i++) {
 			Modul.Zakladka z = zakladki[i];
 			String nazwa = z == aktualna ? "> " + z.nazwa + " <" : z.nazwa;
@@ -34,7 +39,7 @@ public class ModulyScreen extends Screen {
 		int w = 220;
 		int h = 20;
 		int x = this.width / 2 - w / 2;
-		int y = this.height / 4;
+		int y = yZ + 26;
 		boolean cokolwiek = false;
 		for (Modul m : Modul.values()) {
 			if (m.zakladka != aktualna) {
@@ -57,6 +62,21 @@ public class ModulyScreen extends Screen {
 			this.addRenderableWidget(Button.builder(Component.literal("Rozmiar celownika: " + CelownikHud.rozmiar()), b -> {
 				CelownikHud.nastepnyRozmiar();
 				b.setMessage(Component.literal("Rozmiar celownika: " + CelownikHud.rozmiar()));
+			}).bounds(x, y, w, h).build());
+			y += h + 4;
+			this.addRenderableWidget(Button.builder(Component.literal("Grubość celownika: " + CelownikHud.grubosc()), b -> {
+				CelownikHud.nastepnaGrubosc();
+				b.setMessage(Component.literal("Grubość celownika: " + CelownikHud.grubosc()));
+			}).bounds(x, y, w, h).build());
+			y += h + 4;
+			this.addRenderableWidget(Button.builder(Component.literal("Kolor na bycie/graczu: " + CelownikHud.KOLORY_NAZWY[CelownikHud.kolorCel()]), b -> {
+				CelownikHud.nastepnyKolorCel();
+				b.setMessage(Component.literal("Kolor na bycie/graczu: " + CelownikHud.KOLORY_NAZWY[CelownikHud.kolorCel()]));
+			}).bounds(x, y, w, h).build());
+			y += h + 4;
+			this.addRenderableWidget(Button.builder(Component.literal("Kolor na bloku: " + nazwaKoloruBloku()), b -> {
+				CelownikHud.nastepnyKolorBlok();
+				b.setMessage(Component.literal("Kolor na bloku: " + nazwaKoloruBloku()));
 			}).bounds(x, y, w, h).build());
 			y += h + 4;
 			this.addRenderableWidget(Button.builder(Component.literal("Styl celownika: " + CelownikHud.STYLE_NAZWY[CelownikHud.styl()]), b -> {

@@ -8,7 +8,8 @@ public final class Pozycje {
 		LISTA("Lista (CPS, FPS, koordynaty, zbroja)"),
 		KLAWIATURA("Klawiatura"),
 		MYSZ("Mysz"),
-		EKWIPUNEK("Ekwipunek");
+		EKWIPUNEK("Ekwipunek"),
+		EFEKTY("Panel efektów");
 
 		public final String nazwa;
 
@@ -32,6 +33,7 @@ public final class Pozycje {
 			case LISTA -> new int[] { 6, 6 };
 			case KLAWIATURA -> new int[] { w - szer - 6, h - wys - 30 };
 			case EKWIPUNEK -> new int[] { 6, 70 };
+			case EFEKTY -> new int[] { w - szer - 6, 40 };
 			case MYSZ -> new int[] { w - KlawiaturaHud.SZEROKOSC - 6 - szer - 6, h - wys - 30 };
 		};
 	}
@@ -67,7 +69,7 @@ public final class Pozycje {
 	}
 
 	public static void ustawSkale(Element e, float s) {
-		float c = Math.max(0.5F, Math.min(3.0F, s));
+		float c = Math.max(0.10F, Math.min(2.50F, s));
 		Konfiguracja.ustawLiczbe("poz." + e.name() + ".s", Math.round(c * 100));
 	}
 

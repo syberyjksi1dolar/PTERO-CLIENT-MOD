@@ -18,7 +18,9 @@ public enum Modul {
 	TOGGLE_SPRINT("Toggle Sprint", Zakladka.POMOCNIKI),
 	KLAWIATURA("Klawiatura", Zakladka.POMOCNIKI),
 	MYSZ("Mysz", Zakladka.POMOCNIKI),
-	EKWIPUNEK("Ekwipunek na ekranie", Zakladka.POMOCNIKI);
+	EKWIPUNEK("Ekwipunek na ekranie", Zakladka.POMOCNIKI),
+	PERLA("Ikona Ender Pearl (w rękach)", Zakladka.POMOCNIKI),
+	EFEKTY_PANEL("Panel aktywnych efektów", Zakladka.POMOCNIKI);
 
 	public enum Zakladka {
 		PVP("PvP"),

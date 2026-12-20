@@ -16,7 +16,14 @@ import net.minecraft.world.phys.Vec3;
 
 /** Nad bytem, na którego celujesz: głowa skina (gracze), nick albo id bytu, serca (teraz/maks.), zbroja i itemy w rękach. */
 public final class InfoCelu {
-	private record Linia(String tekst, int kolor) {
+	private record Linia(String tekst, int kolor, ItemStack ikona) {
+		Linia(String tekst, int kolor) {
+			this(tekst, kolor, ItemStack.EMPTY);
+		}
+
+		int wysokosc() {
+			return ikona.isEmpty() ? 10 : 17;
+		}
 	}
 
 	private InfoCelu() {
@@ -49,11 +56,15 @@ public final class InfoCelu {
 			for (int i = 0; i < sloty.length; i++) {
 				ItemStack s = le.getItemBySlot(sloty[i]);
 				if (!s.isEmpty()) {
-					linie.add(new Linia(nazwy[i] + ": " + wytrzymalosc(s), 0xFFAAAAAA));
+					linie.add(new Linia(wytrzymalosc(s), 0xFFAAAAAA, s));
 				}
 			}
-			linie.add(new Linia("Ręka: " + wytrzymalosc(le.getMainHandItem()), 0xFFFFFF55));
-			linie.add(new Linia("Druga ręka: " + wytrzymalosc(le.getOffhandItem()), 0xFFFFFF55));
+			if (!le.getMainHandItem().isEmpty()) {
+				linie.add(new Linia(wytrzymalosc(le.getMainHandItem()), 0xFFFFFF55, le.getMainHandItem()));
+			}
+			if (!le.getOffhandItem().isEmpty()) {
+				linie.add(new Linia(wytrzymalosc(le.getOffhandItem()) + " (2. ręka)", 0xFFFFFF55, le.getOffhandItem()));
+			}
 		}
 		Vec3 pos = cel.getPosition(pt);
 		var gora = Projekcja.rzut(mc, pos.add(0, cel.getBbHeight() + 0.3, 0), pt);
@@ -62,11 +73,17 @@ public final class InfoCelu {
 		}
 		int szer = 0;
 		for (Linia l : linie) {
-			szer = Math.max(szer, mc.font.width(l.tekst()));
+			szer = Math.max(szer, mc.font.width(l.tekst()) + (l.ikona().isEmpty() ? 0 : 18));
 		}
 		int glowa = gracz ? 18 : 0;
 		szer += 8 + glowa;
-		int wys = linie.size() * 10 + 6;
+		int wys = 6;
+		for (Linia l : linie) {
+			wys += l.wysokosc();
+		}
+		if (gracz) {
+			wys += 6;
+		}
 		int x = (int) gora.x() - szer / 2;
 		int y = (int) gora.y() - wys;
 		g.fill(x, y, x + szer, y + wys, 0xAA000000);
@@ -75,8 +92,14 @@ public final class InfoCelu {
 		}
 		int ty = y + 4;
 		for (int i = 0; i < linie.size(); i++) {
-			g.text(mc.font, linie.get(i).tekst(), x + 4 + (i == 0 ? glowa : 0), i == 0 && gracz ? ty + 3 : ty, linie.get(i).kolor(), true);
-			ty += 10;
+			Linia l = linie.get(i);
+			if (!l.ikona().isEmpty()) {
+				g.item(l.ikona(), x + 3, ty);
+				g.text(mc.font, l.tekst(), x + 22, ty + 4, l.kolor(), true);
+			} else {
+				g.text(mc.font, l.tekst(), x + 4 + (i == 0 ? glowa : 0), i == 0 && gracz ? ty + 3 : ty, l.kolor(), true);
+			}
+			ty += l.wysokosc();
 			if (i == 0 && gracz) {
 				ty += 6; // pod głową
 			}

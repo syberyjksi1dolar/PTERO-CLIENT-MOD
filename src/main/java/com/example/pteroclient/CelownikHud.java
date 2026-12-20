@@ -8,8 +8,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 /** Własny celownik (kolor, rozmiar, styl). Rysowany na środku ekranu; ustawienia w zakładce Celownik. */
 public final class CelownikHud {
 	public static final String[] KOLORY_NAZWY = { "biały", "czerwony", "zielony", "niebieski", "żółty", "tęczowy" };
+	public static final String JAK_ZWYKLY = "jak zwykły";
 	private static final int[] KOLORY = { 0xFFFFFFFF, 0xFFFF3333, 0xFF33FF33, 0xFF3377FF, 0xFFFFEE33, 0 };
-	public static final String[] STYLE_NAZWY = { "plus", "kropka", "krzyż X", "okrąg" };
+	public static final String[] STYLE_NAZWY = { "plus", "kropka", "krzyż X", "okrąg", "kwadrat" };
 
 	private CelownikHud() {
 	}
@@ -42,8 +43,37 @@ public final class CelownikHud {
 		Konfiguracja.zapisz();
 	}
 
-	private static int kolor(float faza) {
-		int idx = kolorIdx();
+	public static int grubosc() {
+		return Math.max(1, Math.min(4, Konfiguracja.liczba("celownik.grubosc", 1)));
+	}
+
+	public static void nastepnaGrubosc() {
+		int g = grubosc() + 1;
+		Konfiguracja.ustawLiczbe("celownik.grubosc", g > 4 ? 1 : g);
+		Konfiguracja.zapisz();
+	}
+
+	/** Kolor na bycie/graczu (domyślnie niebieski). */
+	public static int kolorCel() {
+		return Konfiguracja.liczba("celownik.kolorCel", 3) % KOLORY.length;
+	}
+
+	public static void nastepnyKolorCel() {
+		Konfiguracja.ustawLiczbe("celownik.kolorCel", (kolorCel() + 1) % KOLORY.length);
+		Konfiguracja.zapisz();
+	}
+
+	/** Kolor na bloku: 0..5 = kolor z listy, 6 = bez zmiany (jak zwykły). */
+	public static int kolorBlok() {
+		return Math.max(0, Math.min(6, Konfiguracja.liczba("celownik.kolorBlok", 6)));
+	}
+
+	public static void nastepnyKolorBlok() {
+		Konfiguracja.ustawLiczbe("celownik.kolorBlok", (kolorBlok() + 1) % 7);
+		Konfiguracja.zapisz();
+	}
+
+	private static int kolor(int idx, float faza) {
 		if (KOLORY[idx] != 0) {
 			return KOLORY[idx];
 		}
@@ -52,36 +82,47 @@ public final class CelownikHud {
 
 	public static void rysuj(GuiGraphicsExtractor g, Minecraft mc) {
 		boolean naCelu = Modul.NIEBIESKI_CELOWNIK.wlaczony() && mc.crosshairPickEntity != null;
+		boolean naBloku = !naCelu && mc.crosshairPickEntity == null && kolorBlok() != 6 && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult
+				&& mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
 		if ((!Modul.WLASNY_CELOWNIK.wlaczony() && !naCelu) || mc.screen != null) {
 			return;
 		}
+		int idx = naCelu ? kolorCel() : naBloku ? kolorBlok() : kolorIdx();
 		int cx = mc.getWindow().getGuiScaledWidth() / 2;
 		int cy = mc.getWindow().getGuiScaledHeight() / 2;
 		int r = rozmiar();
-		int c = naCelu ? 0xFF2D7DFF : kolor(0);
+		int t = grubosc();
+		int a = t / 2;          // przesunięcie, żeby kreska była wyśrodkowana
+		int c = kolor(idx, 0);
 		switch (styl()) {
 			case 0 -> { // plus z przerwą pośrodku
-				g.fill(cx - r, cy, cx - 2, cy + 1, c);
-				g.fill(cx + 2, cy, cx + r + 1, cy + 1, c);
-				g.fill(cx, cy - r, cx + 1, cy - 2, c);
-				g.fill(cx, cy + 2, cx + 1, cy + r + 1, c);
+				g.fill(cx - r, cy - a, cx - 2, cy - a + t, c);
+				g.fill(cx + 2, cy - a, cx + r + 1, cy - a + t, c);
+				g.fill(cx - a, cy - r, cx - a + t, cy - 2, c);
+				g.fill(cx - a, cy + 2, cx - a + t, cy + r + 1, c);
 			}
-			case 1 -> g.fill(cx - 1, cy - 1, cx + 2, cy + 2, c);
+			case 1 -> g.fill(cx - 1 - a, cy - 1 - a, cx + 2 + a, cy + 2 + a, c);
 			case 2 -> {
 				for (int i = 2; i <= r; i++) {
-					g.fill(cx - i, cy - i, cx - i + 1, cy - i + 1, c);
-					g.fill(cx + i, cy - i, cx + i + 1, cy - i + 1, c);
-					g.fill(cx - i, cy + i, cx - i + 1, cy + i + 1, c);
-					g.fill(cx + i, cy + i, cx + i + 1, cy + i + 1, c);
+					g.fill(cx - i, cy - i, cx - i + t, cy - i + t, c);
+					g.fill(cx + i, cy - i, cx + i + t, cy - i + t, c);
+					g.fill(cx - i, cy + i, cx - i + t, cy + i + t, c);
+					g.fill(cx + i, cy + i, cx + i + t, cy + i + t, c);
 				}
+			}
+			case 4 -> { // pusty kwadrat
+				g.fill(cx - r, cy - r, cx + r + 1, cy - r + t, c);
+				g.fill(cx - r, cy + r + 1 - t, cx + r + 1, cy + r + 1, c);
+				g.fill(cx - r, cy - r, cx - r + t, cy + r + 1, c);
+				g.fill(cx + r + 1 - t, cy - r, cx + r + 1, cy + r + 1, c);
 			}
 			default -> {
 				int seg = 48;
 				for (int i = 0; i < seg; i++) {
-					double a = 2 * Math.PI * i / seg;
-					int x = cx + (int) Math.round(Math.cos(a) * r);
-					int y = cy + (int) Math.round(Math.sin(a) * r);
-					g.fill(x, y, x + 1, y + 1, naCelu ? c : kolor((float) i / seg));
+					double an = 2 * Math.PI * i / seg;
+					int x = cx + (int) Math.round(Math.cos(an) * r);
+					int y = cy + (int) Math.round(Math.sin(an) * r);
+					g.fill(x, y, x + t, y + t, (naCelu || naBloku) ? c : kolor(idx, (float) i / seg));
 				}
 			}
 		}
