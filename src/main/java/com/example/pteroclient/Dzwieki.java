@@ -9,7 +9,9 @@ public final class Dzwieki {
 	public enum Zdarzenie {
 		ZABICIE("Po zabiciu"),
 		UDERZENIE("Przy uderzeniu"),
-		NISKIE_HP("Przy niskim HP");
+		NISKIE_HP("Przy niskim HP"),
+		OBERWANIE("Po otrzymaniu trafienia"),
+		WZMIANKA("Gdy ktoś napisze Twój nick");
 
 		public final String nazwa;
 
@@ -26,6 +28,31 @@ public final class Dzwieki {
 	public static final int[] GLOSNOSCI = { 25, 50, 75, 100 };
 
 	private Dzwieki() {
+	}
+
+	public static boolean comboWlaczone() {
+		return Konfiguracja.liczba("dz.combo", 0) != 0;
+	}
+
+	public static void przelaczCombo() {
+		Konfiguracja.ustawLiczbe("dz.combo", comboWlaczone() ? 0 : 1);
+		Konfiguracja.zapisz();
+		if (comboWlaczone()) {
+			zagrajCombo(3);
+		}
+	}
+
+	/** Dźwięk przy każdym trafieniu z rzędu: im dłuższe combo, tym wyższy ton. */
+	public static void zagrajCombo(int combo) {
+		if (!comboWlaczone()) {
+			return;
+		}
+		float ton = Math.min(2.0F, 0.7F + 0.08F * combo);
+		try {
+			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, ton, 1.0F));
+		} catch (RuntimeException e) {
+			// dźwięk jest dodatkiem
+		}
 	}
 
 	public static int typ(Zdarzenie z) {
@@ -63,9 +90,9 @@ public final class Dzwieki {
 		try {
 			var gestor = Minecraft.getInstance().getSoundManager();
 			switch (t) {
-				case 1 -> gestor.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, vol));
+				case 1 -> gestor.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F, vol));
 				case 2 -> gestor.play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F, vol));
-				case 3 -> gestor.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.0F, vol));
+				case 3 -> gestor.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME, 1.0F, vol));
 				case 4 -> gestor.play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.0F, vol));
 				default -> gestor.play(SimpleSoundInstance.forUI(SoundEvents.ARROW_HIT_PLAYER, 1.0F, vol));
 			}

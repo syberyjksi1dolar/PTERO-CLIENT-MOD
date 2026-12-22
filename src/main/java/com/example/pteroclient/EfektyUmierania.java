@@ -31,7 +31,7 @@ public final class EfektyUmierania {
 		final double minX, minY, minZ, maxX, maxY, maxZ;
 		final int start;
 		final int kolor;
-		final int rodzaj; // 0 = piksele, 1 = rozpad, 2 = słup światła, 3 = zamrożenie, 4 = teleport, 5 = ogień, 6 = glitch, 7 = gwiazdy
+		final int rodzaj; // 0 = piksele, 1 = rozpad, 2 = słup światła, 3 = zamrożenie, 4 = teleport, 5 = ogień, 6 = glitch, 7 = gwiazdy, 8 = piorun
 		final boolean odwrotny; // true = odradzanie (piksele wracają od dołu do góry)
 		final List<int[]> komorki = new ArrayList<>(); // {kolumna, wiersz, rgb, głębokość 0..1000}, od góry do dołu
 
@@ -118,6 +118,9 @@ public final class EfektyUmierania {
 		if (Modul.PIKSELE.wlaczony() && !AKTYWNE.containsKey(le.getId())) {
 			AKTYWNE.put(le.getId(), new Smierc(le.getBoundingBox(), tyk, kolorBytu(le), false, 0));
 		}
+		if (Modul.PIORUN.wlaczony() && !AKTYWNE.containsKey(le.getId() + 8_000_000)) {
+			AKTYWNE.put(le.getId() + 8_000_000, new Smierc(le.getBoundingBox(), tyk, kolorBytu(le), false, 8));
+		}
 		if (Modul.OGIEN.wlaczony() && !AKTYWNE.containsKey(le.getId() + 5_000_000)) {
 			AKTYWNE.put(le.getId() + 5_000_000, new Smierc(le.getBoundingBox(), tyk, kolorBytu(le), false, 5));
 		}
@@ -134,10 +137,10 @@ public final class EfektyUmierania {
 
 	public static void przyUsunieciu(Entity e) {
 		Minecraft mc = Minecraft.getInstance();
-		if (!(Modul.PIKSELE.wlaczony() || Modul.ROZPAD.wlaczony() || Modul.ZAMROZENIE.wlaczony() || Modul.OGIEN.wlaczony() || Modul.GLITCH.wlaczony()) || mc.level == null || mc.player == null || e == mc.player || !(e instanceof LivingEntity le)) {
+		if (!(Modul.PIKSELE.wlaczony() || Modul.ROZPAD.wlaczony() || Modul.ZAMROZENIE.wlaczony() || Modul.OGIEN.wlaczony() || Modul.GLITCH.wlaczony() || Modul.PIORUN.wlaczony()) || mc.level == null || mc.player == null || e == mc.player || !(e instanceof LivingEntity le)) {
 			return;
 		}
-		if (AKTYWNE.containsKey(e.getId()) || AKTYWNE.containsKey(e.getId() + 1_000_000) || AKTYWNE.containsKey(e.getId() + 3_000_000) || AKTYWNE.containsKey(e.getId() + 5_000_000) || AKTYWNE.containsKey(e.getId() + 6_000_000) || e.distanceTo(mc.player) > 30.0F) {
+		if (AKTYWNE.containsKey(e.getId()) || AKTYWNE.containsKey(e.getId() + 1_000_000) || AKTYWNE.containsKey(e.getId() + 3_000_000) || AKTYWNE.containsKey(e.getId() + 5_000_000) || AKTYWNE.containsKey(e.getId() + 6_000_000) || AKTYWNE.containsKey(e.getId() + 8_000_000) || e.distanceTo(mc.player) > 30.0F) {
 			return;
 		}
 		boolean zginal = le.isDeadOrDying() || e.getRemovalReason() == Entity.RemovalReason.KILLED || le.hurtTime > 0;
@@ -214,13 +217,13 @@ public final class EfektyUmierania {
 		}
 		DO_ODRADZANIA.clear();
 		if (!Modul.PIKSELE.wlaczony() && !Modul.PIKSELE_ODRADZANIE.wlaczony() && !Modul.ROZPAD.wlaczony() && !Modul.SLUP_SWIATLA.wlaczony() && !Modul.ZAMROZENIE.wlaczony() && !Modul.TELEPORT.wlaczony()
-				&& !Modul.OGIEN.wlaczony() && !Modul.GLITCH.wlaczony() && !Modul.GWIAZDY.wlaczony()) {
+				&& !Modul.OGIEN.wlaczony() && !Modul.GLITCH.wlaczony() && !Modul.GWIAZDY.wlaczony() && !Modul.PIORUN.wlaczony()) {
 			AKTYWNE.clear();
 			return;
 		}
 		AABB okolica = mc.player.getBoundingBox().inflate(40.0);
 		for (LivingEntity e : mc.level.getEntitiesOfClass(LivingEntity.class, okolica)) {
-			if ((Modul.PIKSELE.wlaczony() || Modul.ROZPAD.wlaczony() || Modul.ZAMROZENIE.wlaczony() || Modul.OGIEN.wlaczony() || Modul.GLITCH.wlaczony()) && e != mc.player && e.isDeadOrDying()) {
+			if ((Modul.PIKSELE.wlaczony() || Modul.ROZPAD.wlaczony() || Modul.ZAMROZENIE.wlaczony() || Modul.OGIEN.wlaczony() || Modul.GLITCH.wlaczony() || Modul.PIORUN.wlaczony()) && e != mc.player && e.isDeadOrDying()) {
 				smiercBytu(e);
 			}
 		}
@@ -228,7 +231,7 @@ public final class EfektyUmierania {
 		while (it.hasNext()) {
 			Smierc s = it.next();
 			if (s.rodzaj >= 1) {
-				if (tyk - s.start >= (s.rodzaj == 1 ? 60 : s.rodzaj == 2 ? 45 : s.rodzaj == 3 ? 70 : s.rodzaj == 5 ? 90 : s.rodzaj == 6 ? 50 : s.rodzaj == 7 ? 45 : 40)) {
+				if (tyk - s.start >= (s.rodzaj == 1 ? 60 : s.rodzaj == 2 ? 45 : s.rodzaj == 3 ? 70 : s.rodzaj == 5 ? 90 : s.rodzaj == 6 ? 50 : s.rodzaj == 7 ? 45 : s.rodzaj == 8 ? 40 : 40)) {
 					it.remove();
 				}
 				continue;
@@ -276,6 +279,10 @@ public final class EfektyUmierania {
 			}
 			if (s.rodzaj == 7) {
 				gwiazdy(g, mc, pt, s);
+				continue;
+			}
+			if (s.rodzaj == 8) {
+				piorun(g, mc, pt, s);
 				continue;
 			}
 			int razem = s.komorki.size();
@@ -525,6 +532,70 @@ public final class EfektyUmierania {
 			int kolor = (alfa << 24) | (bialy ? 0xFFFFFF : 0xFFD94A);
 			g.fill(px - r, py, px + r + 1, py + 1, kolor);
 			g.fill(px, py - r, px + 1, py + r + 1, kolor);
+		}
+	}
+
+	private static void linia(GuiGraphicsExtractor g, double x1, double y1, double x2, double y2, int grubosc, int argb) {
+		int n = (int) Math.max(1, Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)));
+		for (int i = 0; i <= n; i++) {
+			int x = (int) Math.round(x1 + (x2 - x1) * i / n);
+			int y = (int) Math.round(y1 + (y2 - y1) * i / n);
+			g.fill(x - grubosc / 2, y - grubosc / 2, x - grubosc / 2 + grubosc, y - grubosc / 2 + grubosc, argb);
+		}
+	}
+
+	/** Piorun: przez pół sekundy z nieba w byta uderza zygzakowaty piorun, a byt rozbłyska na biało i zwęgla się (ciemnoszare piksele, które gasną). */
+	private static void piorun(GuiGraphicsExtractor g, Minecraft mc, float pt, Smierc s) {
+		double wiek = tyk - s.start + pt;
+		double cx = (s.minX + s.maxX) / 2.0;
+		double cz = (s.minZ + s.maxZ) / 2.0;
+		if (wiek < 10) {
+			Random los = new Random((tyk / 2) * 7919L + s.start); // kształt pioruna zmienia się co 2 tyki
+			int segmenty = 14;
+			double[] px = new double[segmenty + 1];
+			double[] py = new double[segmenty + 1];
+			boolean ok = true;
+			double ox = 0;
+			double oz = 0;
+			for (int i = 0; i <= segmenty; i++) {
+				double y = s.minY + 18.0 * (1.0 - (double) i / segmenty);
+				if (i > 0 && i < segmenty) {
+					ox += (los.nextDouble() - 0.5) * 1.2;
+					oz += (los.nextDouble() - 0.5) * 1.2;
+				} else if (i == segmenty) {
+					ox = 0;
+					oz = 0;
+				}
+				var p = Projekcja.rzut(mc, new Vec3(cx + ox, y, cz + oz), pt);
+				if (!p.przed()) {
+					ok = false;
+					break;
+				}
+				px[i] = p.x();
+				py[i] = p.y();
+			}
+			if (ok) {
+				for (int i = 0; i < segmenty; i++) {
+					linia(g, px[i], py[i], px[i + 1], py[i + 1], 4, 0x884A7DFF);
+					linia(g, px[i], py[i], px[i + 1], py[i + 1], 2, 0xFFFFFFFF);
+				}
+			}
+		}
+		for (int[] k : s.komorki) {
+			int rgb;
+			int alfa = 255;
+			if (wiek < 10) {
+				rgb = (k[3] + tyk) % 2 == 0 ? 0xFFFFFF : 0xBFD8FF; // błysk
+			} else {
+				double t = (wiek - 10) / 30.0;
+				int szary = 25 + (k[3] % 30);
+				rgb = (szary << 16) | (szary << 8) | szary;
+				alfa = (int) (255 * (1.0 - t));
+				if (alfa < 5) {
+					continue;
+				}
+			}
+			kwadrat(g, mc, pt, s.x(k), s.y(k), s.z(k), (alfa << 24) | rgb);
 		}
 	}
 

@@ -118,6 +118,61 @@ public final class Pozycje {
 		Konfiguracja.ustawLiczbe("poz." + e.name() + ".s", Math.round(c * 100));
 	}
 
+	public static final String[] SZABLONY = { "Minimal", "PvP", "Streamer", "Własny" };
+	public static int szablonIdx;
+
+	/** Szablon: 0 Minimal (małe), 1 PvP (normalne), 2 Streamer (duże) – pozycje wracają do domyślnych; 3 = własny zapisany układ. */
+	public static void zaladujSzablon(int i) {
+		if (i == 3) {
+			String d = Konfiguracja.tekst("skrot.szablon", "");
+			if (d.isEmpty()) {
+				return;
+			}
+			for (String para : d.split(";")) {
+				String[] p = para.split(",");
+				if (p.length != 4) {
+					continue;
+				}
+				try {
+					Element e = Element.valueOf(p[0]);
+					if (p[1].equals("n")) {
+						Konfiguracja.usun("poz." + e.name() + ".x");
+						Konfiguracja.usun("poz." + e.name() + ".y");
+					} else {
+						ustaw(e, Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+					}
+					Konfiguracja.ustawLiczbe("poz." + e.name() + ".s", Integer.parseInt(p[3]));
+				} catch (IllegalArgumentException ex) {
+					// nieznany element: pomijamy
+				}
+			}
+			Konfiguracja.zapisz();
+			return;
+		}
+		int s = i == 0 ? 70 : i == 2 ? 130 : 100;
+		for (Element e : Element.values()) {
+			Konfiguracja.usun("poz." + e.name() + ".x");
+			Konfiguracja.usun("poz." + e.name() + ".y");
+			ustawSkale(e, s / 100.0F);
+		}
+		Konfiguracja.zapisz();
+	}
+
+	public static void zapiszWlasny() {
+		StringBuilder sb = new StringBuilder();
+		for (Element e : Element.values()) {
+			boolean ma = Konfiguracja.ma("poz." + e.name() + ".x");
+			sb.append(e.name()).append(',').append(ma ? Konfiguracja.liczba("poz." + e.name() + ".x", 0) : "n").append(',')
+					.append(ma ? Konfiguracja.liczba("poz." + e.name() + ".y", 0) : "n").append(',').append(Math.round(skala(e) * 100)).append(';');
+		}
+		Konfiguracja.ustawTekst("skrot.szablon", sb.toString());
+		Konfiguracja.zapisz();
+	}
+
+	public static boolean maWlasny() {
+		return !Konfiguracja.tekst("skrot.szablon", "").isEmpty();
+	}
+
 	public static void resetuj() {
 		for (Element e : Element.values()) {
 			Konfiguracja.usun("poz." + e.name() + ".x");

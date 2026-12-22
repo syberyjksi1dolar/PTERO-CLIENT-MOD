@@ -84,13 +84,15 @@ public final class CelownikHud {
 		if (Modul.OBRAZ_CELOWNIKA.wlaczony() && mc.screen == null && rysujObraz(g, mc)) {
 			return;
 		}
-		boolean naCelu = Modul.NIEBIESKI_CELOWNIK.wlaczony() && mc.crosshairPickEntity != null;
+		boolean niskieHp = Modul.CEL_NISKIE_HP.wlaczony() && mc.crosshairPickEntity instanceof net.minecraft.world.entity.LivingEntity le
+				&& le.getHealth() <= le.getMaxHealth() * 0.3F;
+		boolean naCelu = (Modul.NIEBIESKI_CELOWNIK.wlaczony() && mc.crosshairPickEntity != null) || niskieHp;
 		boolean naBloku = !naCelu && mc.crosshairPickEntity == null && kolorBlok() != 6 && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult
 				&& mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
 		if ((!Modul.WLASNY_CELOWNIK.wlaczony() && !naCelu) || mc.screen != null) {
 			return;
 		}
-		int idx = naCelu ? kolorCel() : naBloku ? kolorBlok() : kolorIdx();
+		int idx = niskieHp ? 1 : naCelu ? kolorCel() : naBloku ? kolorBlok() : kolorIdx(); // 1 = czerwony
 		int cx = mc.getWindow().getGuiScaledWidth() / 2;
 		int cy = mc.getWindow().getGuiScaledHeight() / 2;
 		int r = rozmiar();
@@ -105,6 +107,19 @@ public final class CelownikHud {
 				stylAkt = 3; // sprint: okrąg
 			}
 		}
+		if (Modul.OBRYS_CELOWNIKA.wlaczony()) {
+			for (int ox = -1; ox <= 1; ox++) {
+				for (int oy = -1; oy <= 1; oy++) {
+					if (ox != 0 || oy != 0) {
+						ksztalt(g, cx + ox, cy + oy, r, t, a, 0xFF000000, stylAkt, true, idx);
+					}
+				}
+			}
+		}
+		ksztalt(g, cx, cy, r, t, a, c, stylAkt, naCelu || naBloku, idx);
+	}
+
+	private static void ksztalt(GuiGraphicsExtractor g, int cx, int cy, int r, int t, int a, int c, int stylAkt, boolean jednolity, int idx) {
 		switch (stylAkt) {
 			case 0 -> { // plus z przerwą pośrodku
 				g.fill(cx - r, cy - a, cx - 2, cy - a + t, c);
@@ -133,7 +148,7 @@ public final class CelownikHud {
 					double an = 2 * Math.PI * i / seg;
 					int x = cx + (int) Math.round(Math.cos(an) * r);
 					int y = cy + (int) Math.round(Math.sin(an) * r);
-					g.fill(x, y, x + t, y + t, (naCelu || naBloku) ? c : kolor(idx, (float) i / seg));
+					g.fill(x, y, x + t, y + t, jednolity ? c : kolor(idx, (float) i / seg));
 				}
 			}
 		}
@@ -225,5 +240,151 @@ public final class CelownikHud {
 			}
 		}
 		return true;
+	}
+
+	// --- Wybór obrazu z dysku: okno wyboru pliku (domyślnie folder Pobrane), wycięcie tła, zapis do config ---
+	public static volatile String statusObrazu = "";
+	private static volatile boolean wyborTrwa;
+
+	public static void wybierzObraz() {
+		if (wyborTrwa) {
+			return;
+		}
+		wyborTrwa = true;
+		statusObrazu = "Wybierz plik w oknie (może być za grą)...";
+		Thread t = new Thread(() -> {
+			try {
+				java.io.File start = new java.io.File(System.getProperty("user.home"), "Downloads");
+				if (!start.isDirectory()) {
+					start = new java.io.File(System.getProperty("user.home"), "Pobrane");
+				}
+				javax.swing.JFileChooser fc = new javax.swing.JFileChooser(start.isDirectory() ? start : null);
+				fc.setDialogTitle("Wybierz obraz celownika");
+				fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Obrazy (png, jpg, gif)", "png", "jpg", "jpeg", "gif"));
+				if (fc.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) {
+					statusObrazu = importuj(fc.getSelectedFile());
+				} else {
+					statusObrazu = "Anulowano";
+				}
+			} catch (Throwable e) {
+				statusObrazu = "Błąd okna wyboru: " + e.getClass().getSimpleName();
+				System.err.println("[PteroClientMod] Wybór obrazu celownika: " + e);
+			} finally {
+				wyborTrwa = false;
+			}
+		}, "PteroClient-wybor-obrazu");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	private static String importuj(java.io.File plik) {
+		try {
+			java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(plik);
+			if (src == null) {
+				return "To nie jest obraz";
+			}
+			int w = src.getWidth();
+			int h = src.getHeight();
+			java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+			img.getGraphics().drawImage(src, 0, 0, null);
+			boolean maPrzezroczystosc = false;
+			for (int y = 0; y < h && !maPrzezroczystosc; y++) {
+				for (int x = 0; x < w; x++) {
+					if ((img.getRGB(x, y) >>> 24) < 250) {
+						maPrzezroczystosc = true;
+						break;
+					}
+				}
+			}
+			if (!maPrzezroczystosc) {
+				wytnijTlo(img);
+			}
+			// przytnij do zawartości
+			int minX = w, minY = h, maxX = -1, maxY = -1;
+			for (int y = 0; y < h; y++) {
+				for (int x = 0; x < w; x++) {
+					if ((img.getRGB(x, y) >>> 24) > 16) {
+						minX = Math.min(minX, x);
+						maxX = Math.max(maxX, x);
+						minY = Math.min(minY, y);
+						maxY = Math.max(maxY, y);
+					}
+				}
+			}
+			if (maxX < 0) {
+				return "Po wycięciu tła nic nie zostało";
+			}
+			java.awt.image.BufferedImage kadr = img.getSubimage(minX, minY, maxX - minX + 1, maxY - minY + 1);
+			int cw = kadr.getWidth();
+			int ch = kadr.getHeight();
+			double skala = Math.min(1.0, 32.0 / Math.max(cw, ch));
+			int nw = Math.max(1, (int) Math.round(cw * skala));
+			int nh = Math.max(1, (int) Math.round(ch * skala));
+			java.awt.image.BufferedImage wynik = new java.awt.image.BufferedImage(nw, nh, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+			java.awt.Graphics2D g2 = wynik.createGraphics();
+			g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+			g2.drawImage(kadr, 0, 0, nw, nh, null);
+			g2.dispose();
+			java.nio.file.Path f = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("pteroclient_celownik.png");
+			javax.imageio.ImageIO.write(wynik, "png", f.toFile());
+			obrazOstatniaProba = 0;
+			obrazPlikZmieniony = -1;
+			Modul.OBRAZ_CELOWNIKA.ustaw(true);
+			return "Ustawiono celownik " + nw + "x" + nh + " (tło wycięte)";
+		} catch (java.io.IOException | RuntimeException e) {
+			return "Błąd: " + e.getMessage();
+		}
+	}
+
+	/** Wycina tło: wypełnianie od krawędzi pikselami podobnymi do koloru narożników (tolerancja). */
+	private static void wytnijTlo(java.awt.image.BufferedImage img) {
+		int w = img.getWidth();
+		int h = img.getHeight();
+		int[] rogi = { img.getRGB(0, 0), img.getRGB(w - 1, 0), img.getRGB(0, h - 1), img.getRGB(w - 1, h - 1) };
+		int tlo = rogi[0];
+		int najlepiej = -1;
+		for (int a : rogi) { // kolor tła = najczęstszy z narożników
+			int ile = 0;
+			for (int b : rogi) {
+				if (odleglosc(a, b) < 30) {
+					ile++;
+				}
+			}
+			if (ile > najlepiej) {
+				najlepiej = ile;
+				tlo = a;
+			}
+		}
+		boolean[] odwiedzone = new boolean[w * h];
+		java.util.ArrayDeque<int[]> kolejka = new java.util.ArrayDeque<>();
+		for (int x = 0; x < w; x++) {
+			kolejka.add(new int[] { x, 0 });
+			kolejka.add(new int[] { x, h - 1 });
+		}
+		for (int y = 0; y < h; y++) {
+			kolejka.add(new int[] { 0, y });
+			kolejka.add(new int[] { w - 1, y });
+		}
+		while (!kolejka.isEmpty()) {
+			int[] p = kolejka.poll();
+			int x = p[0];
+			int y = p[1];
+			if (x < 0 || y < 0 || x >= w || y >= h || odwiedzone[y * w + x]) {
+				continue;
+			}
+			odwiedzone[y * w + x] = true;
+			if (odleglosc(img.getRGB(x, y), tlo) > 60) {
+				continue;
+			}
+			img.setRGB(x, y, 0);
+			kolejka.add(new int[] { x + 1, y });
+			kolejka.add(new int[] { x - 1, y });
+			kolejka.add(new int[] { x, y + 1 });
+			kolejka.add(new int[] { x, y - 1 });
+		}
+	}
+
+	private static int odleglosc(int a, int b) {
+		return Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)) + Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)) + Math.abs((a & 255) - (b & 255));
 	}
 }

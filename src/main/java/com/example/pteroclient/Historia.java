@@ -62,6 +62,16 @@ public final class Historia {
 		return typ.opis + ": brak";
 	}
 
+	/** Krótko: "nick, 12 s temu" albo "brak". */
+	public static String ostatniKrotko(Typ typ) {
+		for (Wpis w : WPISY) {
+			if (w.typ() == typ) {
+				return w.nick() + ", " + temu(w.czas());
+			}
+		}
+		return "brak";
+	}
+
 	/** Ostatnie zdarzenia (najnowsze pierwsze). */
 	public static java.util.List<String> ostatnie(int ile) {
 		java.util.List<String> l = new java.util.ArrayList<>();

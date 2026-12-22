@@ -33,8 +33,51 @@ public final class PvpExtra {
 	private static LivingEntity cel;
 	private static float zdrowieCelu;
 	private static int tykiSledzenia;
+	// --- podsumowanie po walce ---
+	private static boolean walkaTrwa;
+	private static int walkaOstatni;
+	private static float walkaZadane;
+	private static float walkaStracone;
+	private static int walkaTrafienia;
+	private static String podsumowanie;
+	private static long podsumowanieDo;
+	// --- ostatnia śmierć ---
+	private static Vec3 pozycjaSmierci;
+	private static String wymiarSmierci;
+
+	private static void walkaAktywnosc() {
+		walkaTrwa = true;
+		walkaOstatni = tyk;
+	}
+
+	public static void straciles(float hp) {
+		walkaStracone += hp;
+		walkaAktywnosc();
+	}
+
+	/** Napis o kierunku i odległości do miejsca ostatniej śmierci (np. "↗ 125 m"). */
+	public static String kierunekSmierci(Minecraft mc) {
+		if (pozycjaSmierci == null || mc.player == null || mc.level == null) {
+			return "brak";
+		}
+		if (!mc.level.dimension().toString().equals(wymiarSmierci)) {
+			return "inny wymiar";
+		}
+		double dx = pozycjaSmierci.x - mc.player.getX();
+		double dz = pozycjaSmierci.z - mc.player.getZ();
+		double odl = Math.sqrt(dx * dx + dz * dz);
+		double cel = Math.toDegrees(Math.atan2(-dx, dz)); // kąt w konwencji yaw Minecrafta
+		double wzgl = net.minecraft.util.Mth.wrapDegrees(cel - mc.player.getYRot());
+		String[] strzalki = { "↑", "↗", "→", "↘", "↓", "↙", "←", "↖" };
+		int idx = ((int) Math.round(wzgl / 45.0) % 8 + 8) % 8;
+		return strzalki[idx] + " " + Math.round(odl) + " m";
+	}
 
 	private PvpExtra() {
+	}
+
+	public static int trafienia() {
+		return trafienia;
 	}
 
 	public static int smierci() {
@@ -58,6 +101,7 @@ public final class PvpExtra {
 		trafienia = 0;
 		dystans = 0;
 		ostatniZabity = "-";
+		Dodatki.zerujSerie();
 	}
 
 	public static String ostatniZabity() {
@@ -86,7 +130,12 @@ public final class PvpExtra {
 	public static void uderzenie(Entity e) {
 		combo++;
 		maxCombo = Math.max(maxCombo, combo);
+		Dzwieki.zagrajCombo(combo);
+		walkaAktywnosc();
+		walkaTrafienia++;
 		trafienia++;
+		Dodatki.trafienie();
+		Dodatki.zapamietajCel(e.position());
 		Dzwieki.zagraj(Dzwieki.Zdarzenie.UDERZENIE);
 		if (e instanceof net.minecraft.world.entity.player.Player || e instanceof net.minecraft.world.entity.decoration.Mannequin) {
 			Historia.dodaj(Historia.Typ.UDERZYLEM, e.getName().getString(), 0);
@@ -95,7 +144,7 @@ public final class PvpExtra {
 			TRAFIENIA.put(e.getId(), tyk);
 			NICKI.put(e.getId(), e.getName().getString());
 		}
-		if (Modul.OBRAZENIA.wlaczony() && e instanceof LivingEntity le) {
+		if (e instanceof LivingEntity le) {
 			cel = le;
 			zdrowieCelu = le.getHealth();
 			tykiSledzenia = 10; // przez 10 tyków sprawdzamy, czy zdrowie celu spadło
@@ -111,6 +160,16 @@ public final class PvpExtra {
 			return;
 		}
 		tyk++;
+		if (walkaTrwa && tyk - walkaOstatni > 120) { // 6 s bez trafień = koniec walki
+			walkaTrwa = false;
+			if (Modul.PODSUMOWANIE_WALKI.wlaczony()) {
+				podsumowanie = String.format("Walka: zadano %.1f HP | straciłeś %.1f HP | %d trafień", walkaZadane, walkaStracone, walkaTrafienia);
+				podsumowanieDo = System.currentTimeMillis() + 8000;
+			}
+			walkaZadane = 0;
+			walkaStracone = 0;
+			walkaTrafienia = 0;
+		}
 		if (!TRAFIENIA.isEmpty()) {
 			var it = TRAFIENIA.entrySet().iterator();
 			while (it.hasNext()) {
@@ -123,6 +182,11 @@ public final class PvpExtra {
 					Dzwieki.zagraj(Dzwieki.Zdarzenie.ZABICIE);
 					Historia.dodaj(Historia.Typ.ZABILEM, NICKI.getOrDefault(en.getKey(), "?"), 0);
 					ostatniZabity = NICKI.getOrDefault(en.getKey(), "?");
+					if (ent != null) {
+						Dodatki.zapamietajCel(ent.position());
+					}
+					Dodatki.zabojstwo(ostatniZabity);
+					Dodatki.konfetti();
 					it.remove();
 				} else if (tyk - en.getValue() > 100) {
 					it.remove();
@@ -132,8 +196,11 @@ public final class PvpExtra {
 		boolean martwy = mc.player.isDeadOrDying();
 		if (martwy && !bylMartwy) {
 			smierci++;
+			pozycjaSmierci = mc.player.position();
+			wymiarSmierci = mc.level == null ? "" : mc.level.dimension().toString();
 			var zabojca = mc.player.getLastHurtByMob();
 			Historia.dodaj(Historia.Typ.ZABIL_MNIE, zabojca != null ? zabojca.getName().getString() : "nieznane źródło", 0);
+			Dodatki.smierc(zabojca != null ? zabojca.getName().getString() : "");
 		}
 		bylMartwy = martwy;
 		var poz = mc.player.position();
@@ -158,8 +225,10 @@ public final class PvpExtra {
 			tykiSledzenia--;
 			float teraz = cel.getHealth();
 			if (teraz < zdrowieCelu - 0.01F) {
+				walkaZadane += zdrowieCelu - teraz;
+				walkaAktywnosc();
 				Vec3 p = cel.position();
-				WPISY.add(new Wpis(p.x, p.y + cel.getBbHeight() + 0.2, p.z, String.format("-%.1f", zdrowieCelu - teraz), System.currentTimeMillis()));
+				if (Modul.OBRAZENIA.wlaczony()) WPISY.add(new Wpis(p.x, p.y + cel.getBbHeight() + 0.2, p.z, String.format("-%.1f", zdrowieCelu - teraz), System.currentTimeMillis()));
 				zdrowieCelu = teraz;
 			} else if (teraz > zdrowieCelu) {
 				zdrowieCelu = teraz;
@@ -170,6 +239,13 @@ public final class PvpExtra {
 	public static void rysuj(GuiGraphicsExtractor g, Minecraft mc, float pt) {
 		long teraz = System.currentTimeMillis();
 		WPISY.removeIf(w -> teraz - w.start() > CZAS_MS);
+		if (podsumowanie != null && teraz < podsumowanieDo && Modul.PODSUMOWANIE_WALKI.wlaczony() && mc.screen == null) {
+			int sw = mc.getWindow().getGuiScaledWidth();
+			int sh = mc.getWindow().getGuiScaledHeight();
+			int szer = mc.font.width(podsumowanie) + 12;
+			Wyglad.panel(g, sw / 2 - szer / 2, sh / 2 + 40, szer, 16, Wyglad.tlo(200));
+			g.text(mc.font, podsumowanie, sw / 2 - szer / 2 + 6, sh / 2 + 44, 0xFFFFFFFF, true);
+		}
 		if (!Modul.OBRAZENIA.wlaczony() || mc.player == null) {
 			return;
 		}

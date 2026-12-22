@@ -12,6 +12,13 @@ public final class Logo {
 
 	public static void rysuj(GuiGraphicsExtractor g) {
 		Minecraft mc = Minecraft.getInstance();
+		if (mc.screen instanceof ModulyScreen && ModulyScreen.aktualnaZakladka() == Modul.Zakladka.WYGLAD) {
+			Podglad.rysuj(g, mc);
+		}
+		if (SkinEditorScreen.otwarty != null && mc.screen == SkinEditorScreen.otwarty) {
+			SkinEditorScreen.otwarty.rysuj(g);
+		}
+		Dodatki.rysujFade(g, mc);
 		int w = mc.getWindow().getGuiScaledWidth();
 		int h = mc.getWindow().getGuiScaledHeight();
 		int szerNapisu = mc.font.width(NAPIS);

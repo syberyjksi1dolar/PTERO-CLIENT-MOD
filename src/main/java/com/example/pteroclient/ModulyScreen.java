@@ -12,10 +12,15 @@ import net.minecraft.network.chat.Component;
 public class ModulyScreen extends Screen {
 	private static String ostatniaNazwa = "Mój zestaw";
 	private static String ostatniKod = "";
+	private static String ostatniNickSkina = "777gera";
+	private static String ostatniaNazwaProfilu = "Mój profil";
 	private static Modul.Zakladka aktualna = Modul.Zakladka.PVP; // pamięta ostatnio otwartą zakładkę
+
+	public static long otwarto;
 
 	public ModulyScreen() {
 		super(Component.literal("PteroClient mod"));
+		otwarto = System.currentTimeMillis();
 	}
 
 	private static Component etykieta(Modul m) {
@@ -23,6 +28,15 @@ public class ModulyScreen extends Screen {
 	}
 
 	private record Opcja(Supplier<String> etykieta, Runnable akcja) {
+	}
+
+	public static Modul.Zakladka aktualnaZakladka() {
+		return aktualna;
+	}
+
+	/** Odbudowuje widżety (np. po przechwyceniu klawisza skrótu). */
+	public void odswiez() {
+		this.rebuildWidgets();
 	}
 
 	private static String wl(boolean v) {
@@ -53,6 +67,8 @@ public class ModulyScreen extends Screen {
 			o.add(new Opcja(() -> "Celność: " + PvpExtra.celnosc(), null));
 			o.add(new Opcja(() -> String.format("Czas gry: %d:%02d:%02d", sek / 3600, (sek / 60) % 60, sek % 60), null));
 			o.add(new Opcja(() -> "Przebyte bloki: " + PvpExtra.dystans(), null));
+			o.add(new Opcja(() -> "Zabójstwa / godzinę: " + Dodatki.zabNaGodzine(), null));
+			o.add(new Opcja(() -> "Aktualna seria: " + Dodatki.seria() + " (najdłuższa " + Dodatki.maxSeria() + ")", null));
 			o.add(new Opcja(() -> "Zeruj statystyki", PvpExtra::zerujStatystyki));
 		} else if (z == Modul.Zakladka.HISTORIA) {
 			for (Historia.Typ t : Historia.Typ.values()) {
@@ -63,8 +79,12 @@ public class ModulyScreen extends Screen {
 			for (String linia : Historia.ostatnie(6)) {
 				o.add(new Opcja(() -> linia, null));
 			}
+			o.add(new Opcja(() -> "Najczęściej zabijany: " + Dodatki.najczesciejZabijany(), null));
+			o.add(new Opcja(() -> "Najczęściej zabijający Cię: " + Dodatki.najczesciejZabijajacy(), null));
 			o.add(new Opcja(() -> "Wyczyść historię", Historia::wyczysc));
 		} else if (z == Modul.Zakladka.DZWIEKI) {
+			o.add(new Opcja(() -> "Dźwięk combo (wyższy z każdym trafieniem): " + wl(Dzwieki.comboWlaczone()), Dzwieki::przelaczCombo));
+			o.add(new Opcja(() -> "", null));
 			for (Dzwieki.Zdarzenie d : Dzwieki.Zdarzenie.values()) {
 				o.add(new Opcja(() -> d.nazwa + ": " + Dzwieki.NAZWY[Dzwieki.typ(d)], () -> Dzwieki.nastepnyTyp(d)));
 				o.add(new Opcja(() -> "Głośność (" + d.nazwa.toLowerCase() + "): " + Dzwieki.glosnosc(d) + "%", () -> Dzwieki.nastepnaGlosnosc(d)));
@@ -77,6 +97,7 @@ public class ModulyScreen extends Screen {
 			o.add(new Opcja(() -> "Zaokrąglenie paneli: " + Wyglad.zaokraglenie() + " px", Wyglad::nastepneZaokraglenie));
 			o.add(new Opcja(() -> "Tęczowy akcent: " + wl(Wyglad.teczowy()), Wyglad::przelaczTeczowy));
 			o.add(new Opcja(() -> "Obramowanie paneli: " + (Wyglad.ramka() == 0 ? "wył" : Wyglad.ramka() + " px"), Wyglad::nastepnaRamka));
+			o.add(new Opcja(() -> "Kolor tekstu listy HUD: " + Dodatki.TEKST_NAZWY[Dodatki.tekstIdx()], Dodatki::nastepnyTekst));
 		}
 		return o;
 	}
@@ -102,6 +123,7 @@ public class ModulyScreen extends Screen {
 			String nazwa = z == aktualna ? "> " + z.nazwa + " <" : z.nazwa;
 			this.addRenderableWidget(Button.builder(Component.literal(nazwa), b -> {
 				aktualna = z;
+				przesuniecie = 0;
 				this.rebuildWidgets();
 			}).bounds(xZ + (i % naWiersz) * (szerZ + odstep), yZ + wiersz * 24, szerZ, 20).build());
 		}
@@ -160,6 +182,14 @@ public class ModulyScreen extends Screen {
 				b.setMessage(Component.literal("Styl celownika: " + CelownikHud.STYLE_NAZWY[CelownikHud.styl()]));
 			}).bounds(x, y, w, h).build());
 			y += h + 4;
+			this.addRenderableWidget(Button.builder(Component.literal("Własny obraz (PNG): wybierz plik z dysku..."), b -> CelownikHud.wybierzObraz())
+					.bounds(x, y, w, h).build());
+			y += h + 4;
+			Button statusObr = Button.builder(Component.literal(CelownikHud.statusObrazu.isEmpty() ? "Tło obrazu wycina się automatycznie" : CelownikHud.statusObrazu), b -> {
+			}).bounds(x, y, w, h).build();
+			statusObr.active = false;
+			this.addRenderableWidget(statusObr);
+			y += h + 4;
 		}
 		if (aktualna == Modul.Zakladka.PRZESUWANIE) {
 			cokolwiek = true;
@@ -173,6 +203,20 @@ public class ModulyScreen extends Screen {
 				Pozycje.przelaczPrzyciaganie();
 				b.setMessage(Component.literal("Przyciąganie do siatki i krawędzi: " + wl(Pozycje.przyciaganie())));
 			}).bounds(x, y, w, h).build());
+			y += h + 4;
+			this.addRenderableWidget(Button.builder(Component.literal("Szablon układu: " + Pozycje.SZABLONY[Pozycje.szablonIdx]), b -> {
+				Pozycje.szablonIdx = (Pozycje.szablonIdx + 1) % Pozycje.SZABLONY.length;
+				b.setMessage(Component.literal("Szablon układu: " + Pozycje.SZABLONY[Pozycje.szablonIdx]));
+			}).bounds(x, y, w, h).build());
+			y += h + 4;
+			this.addRenderableWidget(Button.builder(Component.literal("Załaduj wybrany szablon"), b -> {
+				if (Pozycje.szablonIdx != 3 || Pozycje.maWlasny()) {
+					Pozycje.zaladujSzablon(Pozycje.szablonIdx);
+				}
+			}).bounds(x, y, w, h).build());
+			y += h + 4;
+			this.addRenderableWidget(Button.builder(Component.literal("Zapisz bieżący układ jako Własny"), b -> Pozycje.zapiszWlasny())
+					.bounds(x, y, w, h).build());
 			y += h + 4;
 		}
 		List<Opcja> opcje = opcjeZakladki(aktualna);
@@ -261,6 +305,172 @@ public class ModulyScreen extends Screen {
 				y += h + 4;
 			}
 		}
+		if (aktualna == Modul.Zakladka.PROFILE) {
+			cokolwiek = true;
+			net.minecraft.client.gui.components.EditBox poleP = new net.minecraft.client.gui.components.EditBox(this.font, this.width / 2 - 202, y, 280, h, Component.literal("Nazwa profilu"));
+			poleP.setMaxLength(16);
+			poleP.setValue(ostatniaNazwaProfilu);
+			poleP.setResponder(t -> ostatniaNazwaProfilu = t);
+			this.addRenderableWidget(poleP);
+			this.addRenderableWidget(Button.builder(Component.literal("Zapisz profil"), b -> {
+				Profile.zapisz(poleP.getValue());
+				this.rebuildWidgets();
+			}).bounds(this.width / 2 + 82, y, 120, h).build());
+			y += h + 4;
+			int ilep = Profile.liczba();
+			for (int i = 0; i < ilep; i++) {
+				final int idx = i;
+				int bx = this.width / 2 + (i % 2 == 0 ? -202 : 2);
+				int by = y + (i / 2) * (h + 4);
+				this.addRenderableWidget(Button.builder(Component.literal("Wczytaj: " + Profile.nazwa(idx)), b -> {
+					Profile.wczytaj(idx);
+					this.rebuildWidgets();
+				}).bounds(bx, by, 160, h).build());
+				this.addRenderableWidget(Button.builder(Component.literal("X"), b -> {
+					Profile.usun(idx);
+					this.rebuildWidgets();
+				}).bounds(bx + 164, by, 36, h).build());
+			}
+			y += ((ilep + 1) / 2) * (h + 4);
+			this.addRenderableWidget(Button.builder(Component.literal("Klawisz zmiany profilu (po kolei): " + (Skroty.przechwyt == -4 ? "naciśnij klawisz..." : Skroty.nazwaKlawisza(Skroty.klawiszProfilu()))), b -> {
+				Skroty.przechwyt = Skroty.przechwyt == -4 ? -2 : -4;
+				this.rebuildWidgets();
+			}).bounds(this.width / 2 - 202, y, 404, h).build());
+			y += h + 4;
+			String klucz = Profile.serwer(this.minecraft);
+			if (klucz == null) {
+				Button brakS = Button.builder(Component.literal("Profil serwera: wejdź na serwer, by go przypisać"), b -> {
+				}).bounds(this.width / 2 - 202, y, 404, h).build();
+				brakS.active = false;
+				this.addRenderableWidget(brakS);
+			} else {
+				String przyp = Profile.przypisany(klucz);
+				this.addRenderableWidget(Button.builder(Component.literal("Ten serwer (" + klucz + ") ładuje profil: " + (przyp.isEmpty() ? "brak" : przyp)), b -> {
+					int ile = Profile.liczba();
+					int nast = -1;
+					for (int k = 0; k < ile; k++) {
+						if (Profile.nazwa(k).equals(Profile.przypisany(klucz))) {
+							nast = k + 1;
+						}
+					}
+					if (Profile.przypisany(klucz).isEmpty()) {
+						nast = 0;
+					}
+					Profile.przypisz(klucz, nast >= 0 && nast < ile ? Profile.nazwa(nast) : "");
+					this.rebuildWidgets();
+				}).bounds(this.width / 2 - 202, y, 404, h).build());
+			}
+			y += h + 4;
+			Button infoP = Button.builder(Component.literal("Profil zapisuje moduły, pozycje HUD, wygląd i celownik"), b -> {
+			}).bounds(this.width / 2 - 202, y, 404, h).build();
+			infoP.active = false;
+			this.addRenderableWidget(infoP);
+			y += h + 4;
+		}
+		if (aktualna == Modul.Zakladka.CELE) {
+			cokolwiek = true;
+			this.addRenderableWidget(Button.builder(Component.literal("Cel dzienny: " + Dodatki.dzienCel() + " zabójstw (dziś " + Dodatki.dzienZab() + ")"), b -> {
+				Dodatki.nastepnyDzienCel();
+				b.setMessage(Component.literal("Cel dzienny: " + Dodatki.dzienCel() + " zabójstw (dziś " + Dodatki.dzienZab() + ")"));
+			}).bounds(this.width / 2 - 202, y, 404, h).build());
+			y += h + 4;
+			this.addRenderableWidget(Button.builder(Component.literal("Typ celu: " + Cele.wybranyTyp.nazwa), b -> {
+				Cele.nastepnyTyp();
+				b.setMessage(Component.literal("Typ celu: " + Cele.wybranyTyp.nazwa));
+			}).bounds(this.width / 2 - 202, y, 200, h).build());
+			this.addRenderableWidget(Button.builder(Component.literal("Wartość: " + Cele.wybranaWartosc), b -> {
+				Cele.nastepnaWartosc();
+				b.setMessage(Component.literal("Wartość: " + Cele.wybranaWartosc));
+			}).bounds(this.width / 2 + 2, y, 200, h).build());
+			y += h + 4;
+			this.addRenderableWidget(Button.builder(Component.literal("Dodaj cel"), b -> {
+				Cele.dodaj();
+				this.rebuildWidgets();
+			}).bounds(this.width / 2 - 202, y, 404, h).build());
+			y += h + 4;
+			var cele = Cele.lista();
+			for (int i = 0; i < cele.size(); i++) {
+				final int idx = i;
+				Button opis = Button.builder(Component.literal(cele.get(i).opis()), b -> {
+				}).bounds(this.width / 2 - 202, y, 364, h).build();
+				opis.active = false;
+				this.addRenderableWidget(opis);
+				this.addRenderableWidget(Button.builder(Component.literal("X"), b -> {
+					Cele.usun(idx);
+					this.rebuildWidgets();
+				}).bounds(this.width / 2 + 166, y, 36, h).build());
+				y += h + 4;
+			}
+		}
+		if (aktualna == Modul.Zakladka.SKINY) {
+			cokolwiek = true;
+			net.minecraft.client.gui.components.EditBox pole = new net.minecraft.client.gui.components.EditBox(this.font, this.width / 2 - 202, y, 280, h, Component.literal("Nick skina"));
+			pole.setMaxLength(16);
+			pole.setValue(ostatniNickSkina);
+			pole.setResponder(t -> ostatniNickSkina = t);
+			this.addRenderableWidget(pole);
+			this.addRenderableWidget(Button.builder(Component.literal("Edytuj skin"), b -> this.minecraft.setScreen(new SkinEditorScreen(pole.getValue())))
+					.bounds(this.width / 2 + 82, y, 120, h).build());
+			y += h + 4;
+			Button infoSk = Button.builder(Component.literal("Skin widzisz tylko Ty. Pobieranie po nicku i zastosowanie: wkrótce"), b -> {
+			}).bounds(this.width / 2 - 202, y, 404, h).build();
+			infoSk.active = false;
+			this.addRenderableWidget(infoSk);
+			y += h + 4;
+		}
+		if (aktualna == Modul.Zakladka.SKROTY) {
+			cokolwiek = true;
+			this.addRenderableWidget(Button.builder(Component.literal("Klawisz otwierania menu: " + (Skroty.przechwyt == -3 ? "naciśnij klawisz..." : Skroty.nazwaKlawisza(Skroty.klawiszMenu()))), b -> {
+				Skroty.przechwyt = Skroty.przechwyt == -3 ? -2 : -3;
+				this.rebuildWidgets();
+			}).bounds(this.width / 2 - 202, y, 404, h).build());
+			y += h + 4;
+			this.addRenderableWidget(Button.builder(Component.literal("Moduł: " + Skroty.nowyModul.nazwa), b -> {
+				Skroty.nastepnyModul();
+				b.setMessage(Component.literal("Moduł: " + Skroty.nowyModul.nazwa));
+			}).bounds(this.width / 2 - 202, y, 280, h).build());
+			this.addRenderableWidget(Button.builder(Component.literal(Skroty.przechwyt == -1 ? "Naciśnij klawisz..." : "Dodaj skrót"), b -> {
+				Skroty.przechwyt = Skroty.przechwyt == -1 ? -2 : -1;
+				this.rebuildWidgets();
+			}).bounds(this.width / 2 + 82, y, 120, h).build());
+			y += h + 4;
+			int iles = Skroty.liczba();
+			for (int i = 0; i < iles; i++) {
+				final int idx = i;
+				String klaw = Skroty.przechwyt == idx ? "Naciśnij klawisz..." : Skroty.nazwaKlawisza(Skroty.klawisz(idx));
+				Button nazwaB = Button.builder(Component.literal(Skroty.modul(idx).nazwa), b -> {
+				}).bounds(this.width / 2 - 202, y, 220, h).build();
+				nazwaB.active = false;
+				this.addRenderableWidget(nazwaB);
+				this.addRenderableWidget(Button.builder(Component.literal(klaw), b -> {
+					Skroty.przechwyt = Skroty.przechwyt == idx ? -2 : idx;
+					this.rebuildWidgets();
+				}).bounds(this.width / 2 + 22, y, 140, h).build());
+				this.addRenderableWidget(Button.builder(Component.literal("X"), b -> {
+					Skroty.usun(idx);
+					this.rebuildWidgets();
+				}).bounds(this.width / 2 + 166, y, 36, h).build());
+				y += h + 4;
+			}
+			int ilep2 = Profile.liczba();
+			for (int i = 0; i < ilep2; i++) {
+				final int idx = i;
+				Button nazwaP = Button.builder(Component.literal("Profil: " + Profile.nazwa(idx)), b -> {
+				}).bounds(this.width / 2 - 202, y, 220, h).build();
+				nazwaP.active = false;
+				this.addRenderableWidget(nazwaP);
+				this.addRenderableWidget(Button.builder(Component.literal(Skroty.przechwyt == -10 - idx ? "Naciśnij klawisz..." : Skroty.nazwaKlawisza(Skroty.klawiszProfilu(idx))), b -> {
+					Skroty.przechwyt = Skroty.przechwyt == -10 - idx ? -2 : -10 - idx;
+					this.rebuildWidgets();
+				}).bounds(this.width / 2 + 22, y, 180, h).build());
+				y += h + 4;
+			}
+			Button infoS = Button.builder(Component.literal("Kliknij klawisz skrótu, by go zmienić (Esc anuluje, klawisz menu jest zajęty)"), b -> {
+			}).bounds(this.width / 2 - 202, y, 404, h).build();
+			infoS.active = false;
+			this.addRenderableWidget(infoS);
+			y += h + 4;
+		}
 		if (!cokolwiek) {
 			Button pusty = Button.builder(Component.literal("(pusto, wkrótce)"), b -> {
 			}).bounds(x, y, w, h).build();
@@ -270,6 +480,51 @@ public class ModulyScreen extends Screen {
 		}
 		this.addRenderableWidget(Button.builder(Component.literal("Zamknij"), b -> this.onClose())
 				.bounds(x, y + 8, w, h).build());
+		// Przewijanie: zapamiętujemy zawartość (wszystko poza paskiem zakładek) i jej pierwotne położenie.
+		tresc.clear();
+		bazoweY.clear();
+		int liczbaZakladek = zakladki.length;
+		var dzieci = this.children();
+		for (int i = liczbaZakladek; i < dzieci.size(); i++) {
+			if (dzieci.get(i) instanceof net.minecraft.client.gui.components.AbstractWidget wd) {
+				tresc.add(wd);
+				bazoweY.add(wd.getY());
+			}
+		}
+		gornaKrawedz = yZ + wiersze * 24 + 2;
+		int dol = 0;
+		for (int i = 0; i < tresc.size(); i++) {
+			dol = Math.max(dol, bazoweY.get(i) + tresc.get(i).getHeight());
+		}
+		maxPrzesuniecie = Math.max(0, dol - (this.height - 8));
+		przesuniecie = Math.max(0, Math.min(maxPrzesuniecie, przesuniecie));
+		zastosujPrzesuniecie();
+	}
+
+	private final List<net.minecraft.client.gui.components.AbstractWidget> tresc = new ArrayList<>();
+	private final List<Integer> bazoweY = new ArrayList<>();
+	private int gornaKrawedz;
+	private int maxPrzesuniecie;
+	private static int przesuniecie;
+
+	/** Przesuwa zawartość zakładki; elementy poza widocznym obszarem są ukrywane. */
+	private void zastosujPrzesuniecie() {
+		for (int i = 0; i < tresc.size(); i++) {
+			var wd = tresc.get(i);
+			int ny = bazoweY.get(i) - przesuniecie;
+			wd.setY(ny);
+			wd.visible = ny >= gornaKrawedz - 2 && ny + wd.getHeight() <= this.height - 2;
+		}
+	}
+
+	@Override
+	public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+		if (maxPrzesuniecie > 0 && scrollY != 0) {
+			przesuniecie = (int) Math.max(0, Math.min(maxPrzesuniecie, przesuniecie - Math.signum(scrollY) * 24));
+			zastosujPrzesuniecie();
+			return true;
+		}
+		return super.mouseScrolled(mx, my, scrollX, scrollY);
 	}
 
 	/** Suwak 0-255 dla jednej składowej koloru akcentu. */

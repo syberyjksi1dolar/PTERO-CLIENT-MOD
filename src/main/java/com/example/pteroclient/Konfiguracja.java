@@ -51,6 +51,41 @@ public final class Konfiguracja {
 		P.setProperty(klucz, wartosc);
 	}
 
+	private static boolean wykluczony(String klucz) {
+		return klucz.startsWith("profil") || klucz.startsWith("zestaw") || klucz.startsWith("skrot") || klucz.startsWith("dzien");
+	}
+
+	/** Zapis całej konfiguracji (poza profilami, zestawami motywów i skrótami) jako jeden tekst. */
+	public static String migawka() {
+		zapisz();
+		StringBuilder sb = new StringBuilder();
+		for (String klucz : new java.util.TreeSet<>(P.stringPropertyNames())) {
+			if (!wykluczony(klucz)) {
+				sb.append(klucz).append('~').append(P.getProperty(klucz)).append('|');
+			}
+		}
+		return sb.toString();
+	}
+
+	/** Przywraca konfigurację z migawki (pozycje, moduły, wygląd...); profile i skróty zostają bez zmian. */
+	public static void przywroc(String dane) {
+		for (String klucz : new java.util.ArrayList<>(P.stringPropertyNames())) {
+			if (!wykluczony(klucz)) {
+				P.remove(klucz);
+			}
+		}
+		for (String para : dane.split("\\|")) {
+			int i = para.indexOf('~');
+			if (i > 0) {
+				P.setProperty(para.substring(0, i), para.substring(i + 1));
+			}
+		}
+		for (Modul mod : Modul.values()) {
+			mod.ustaw(Boolean.parseBoolean(P.getProperty(mod.name(), "false")));
+		}
+		zapisz();
+	}
+
 	public static boolean ma(String klucz) {
 		return P.containsKey(klucz);
 	}

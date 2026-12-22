@@ -12,6 +12,7 @@ public enum Modul {
 	OBRAZENIA("Liczby obrażeń nad bytem", Zakladka.PVP),
 	LICZNIK_ZABOJSTW("Licznik zabójstw (sesja)", Zakladka.PVP),
 	OSTATNI_ZABITY("Nick ostatnio zabitego", Zakladka.PVP),
+	PODSUMOWANIE_WALKI("Podsumowanie po walce", Zakladka.PVP),
 	CELNOSC("Celność ataków (%)", Zakladka.PVP),
 	WLASNY_CELOWNIK("Własny celownik", Zakladka.CELOWNIK),
 	CZERWONY_CEL("Czerwony cel", Zakladka.CELOWNIK),
@@ -21,6 +22,7 @@ public enum Modul {
 	DYSTANS("Dystans do celu przy celowniku", Zakladka.CELOWNIK),
 	CELOWNIK_RUCH("Celownik zmienia kształt (sprint/skok)", Zakladka.CELOWNIK),
 	OBRAZ_CELOWNIKA("Własny obraz celownika (PNG)", Zakladka.CELOWNIK),
+	CEL_NISKIE_HP("Czerwony celownik, gdy cel ma mało HP", Zakladka.CELOWNIK),
 	PIKSELE("Piksele (efekt umierania)", Zakladka.EFEKTY),
 	PIKSELE_ODRADZANIE("Piksele (efekt odradzania)", Zakladka.EFEKTY),
 	ROZPAD("Rozpad (efekt umierania)", Zakladka.EFEKTY),
@@ -30,6 +32,7 @@ public enum Modul {
 	OGIEN("Ogień (efekt umierania)", Zakladka.EFEKTY),
 	GLITCH("Glitch (efekt umierania)", Zakladka.EFEKTY),
 	GWIAZDY("Gwiazdy (efekt odradzania)", Zakladka.EFEKTY),
+	PIORUN("Piorun (efekt umierania)", Zakladka.EFEKTY),
 	FPS("Licznik FPS", Zakladka.POMOCNIKI),
 	KOORDYNATY("Koordynaty", Zakladka.POMOCNIKI),
 	ZBROJA("Stan zbroi", Zakladka.POMOCNIKI),
@@ -42,7 +45,24 @@ public enum Modul {
 	LICZNIK_ITEMOW("Licznik totemów, perł i złotych jabłek", Zakladka.POMOCNIKI),
 	KOMPAS("Kompas (kierunek świata)", Zakladka.POMOCNIKI),
 	ZEGAR("Zegar czasu gry", Zakladka.POMOCNIKI),
-	PING("Ping do serwera", Zakladka.POMOCNIKI);
+	PING("Ping do serwera", Zakladka.POMOCNIKI),
+	LICZNIK_STRZAL("Licznik strzał i mikstur", Zakladka.POMOCNIKI),
+	SMIERC_KIERUNEK("Kierunek do ostatniej śmierci", Zakladka.POMOCNIKI),
+	CELE_HUD("Pokaż cele na ekranie", Zakladka.CELE),
+	HITMARKER("Hitmarker (X po trafieniu)", Zakladka.PVP),
+	CELOWNIK_ATAK("Celownik reaguje na atak (pulsuje)", Zakladka.CELOWNIK),
+	CZERWONE_BRZEGI("Czerwone brzegi ekranu po obrażeniach", Zakladka.EFEKTY),
+	PREDKOSCIOMIERZ("Prędkościomierz (m/s)", Zakladka.POMOCNIKI),
+	SIATKA_EDYTORA("Siatka pomocnicza w edytorze", Zakladka.PRZESUWANIE),
+	ANIMACJA_MENU("Płynne pojawianie się menu", Zakladka.WYGLAD),
+	STATYSTYKI_HUD("K/D i czas sesji na ekranie", Zakladka.STATYSTYKI),
+	OSTATNI_BIL("Kto Cię ostatnio uderzył (na ekranie)", Zakladka.HISTORIA),
+	CELE_PASEK("Pasek postępu celów na ekranie", Zakladka.CELE),
+	STRZALKA_OBRAZEN("Strzałka: skąd oberwałem", Zakladka.PVP),
+	OBRYS_CELOWNIKA("Czarny obrys celownika", Zakladka.CELOWNIK),
+	KONFETTI("Konfetti przy zabiciu gracza", Zakladka.EFEKTY),
+	TRWALOSC_REKA("Trwałość przedmiotu w ręce", Zakladka.POMOCNIKI),
+	CEL_DZIENNY("Cel dzienny na ekranie", Zakladka.CELE);
 
 	public enum Zakladka {
 		PVP("PvP"),
@@ -54,6 +74,10 @@ public enum Modul {
 		WYGLAD("Wygląd"),
 		STATYSTYKI("Statystyki"),
 		HISTORIA("Historia"),
+		PROFILE("Profile"),
+		CELE("Cele"),
+		SKROTY("Skróty"),
+		SKINY("Skiny"),
 		DZWIEKI("Dźwięki");
 
 		public final String nazwa;

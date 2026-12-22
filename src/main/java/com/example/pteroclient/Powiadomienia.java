@@ -22,7 +22,11 @@ public final class Powiadomienia {
 		UTRACONO("Utrata przedmiotu"),
 		GLOD("Niski głód"),
 		GRACZ("Gracz w pobliżu"),
-		UDERZENIE("Ktoś Cię uderzył");
+		UDERZENIE("Ktoś Cię uderzył"),
+		BRON("Gracz z dużą bronią"),
+		CEL("Ukończenie celu"),
+		KONIEC_MIKSTURY("Koniec działania mikstury"),
+		PELNY_EKWIPUNEK("Ekwipunek pełny");
 
 		public final String nazwa;
 
@@ -58,6 +62,7 @@ public final class Powiadomienia {
 	private static boolean hpNiskie;
 	private static final boolean[] ZBROJA_NISKA = new boolean[4];
 	private static boolean glodNiski;
+	private static final java.util.Set<Integer> BRON_BLISKO = new java.util.HashSet<>();
 	private static float poprzednieHp = -1;
 	private static final java.util.Set<Integer> BLISKO = new java.util.HashSet<>();
 	private static Object ostatniSwiat;
@@ -102,11 +107,11 @@ public final class Powiadomienia {
 			var mc = Minecraft.getInstance();
 			var gestor = mc.getSoundManager();
 			if (d == 1) {
-				gestor.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1.0F));
+				gestor.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
 			} else if (d == 2) {
 				gestor.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F));
 			} else {
-				gestor.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME.value(), 1.0F));
+				gestor.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME, 1.0F));
 			}
 		} catch (RuntimeException e) {
 			// dźwięk jest dodatkiem, brak nie przeszkadza
@@ -169,6 +174,7 @@ public final class Powiadomienia {
 			tykSwiata = tyk;
 			maSnapshot = false;
 			BLISKO.clear();
+			BRON_BLISKO.clear();
 		}
 		if (mc.player.isDeadOrDying()) {
 			maSnapshot = false;
@@ -181,6 +187,7 @@ public final class Powiadomienia {
 			String kto = sprawca != null ? sprawca.getName().getString() : "nieznane źródło";
 			dodaj(Typ.UDERZENIE, String.format("-%.1f HP od: %s", poprzednieHp - hpTeraz, kto), 0xFFFF5555);
 			Historia.dodaj(Historia.Typ.UDERZYL_MNIE, kto, poprzednieHp - hpTeraz);
+			PvpExtra.straciles(poprzednieHp - hpTeraz);
 		}
 		poprzednieHp = hpTeraz;
 		// Niskie HP: ostrzeżenie raz, gdy zdrowie spadnie poniżej progu (ponownie po wyleczeniu powyżej).
@@ -210,6 +217,24 @@ public final class Powiadomienia {
 					dodaj(Typ.GRACZ, "Gracz w pobliżu: " + gracz.getName().getString() + " (" + Math.round(d) + " m)", 0xFFFF7777);
 				} else if (d > 40.0F) {
 					BLISKO.remove(gracz.getId());
+				}
+			}
+		}
+		// Gracz z dużą bronią w pobliżu (topór, buława, trójząb): komunikat raz, gdy podejdzie bliżej niż 10 bloków.
+		if (tyk % 10 == 0) {
+			for (var gracz : mc.level.players()) {
+				if (gracz == mc.player) {
+					continue;
+				}
+				ItemStack bron = gracz.getMainHandItem();
+				boolean duza = bron.is(net.minecraft.tags.ItemTags.AXES) || bron.is(net.minecraft.world.item.Items.MACE) || bron.is(net.minecraft.world.item.Items.TRIDENT);
+				float d = gracz.distanceTo(mc.player);
+				if (duza && d <= 10.0F) {
+					if (BRON_BLISKO.add(gracz.getId()) && tyk - tykSwiata > 40) {
+						dodaj(Typ.BRON, "Uwaga: " + gracz.getName().getString() + " z " + bron.getHoverName().getString() + " (" + Math.round(d) + " m)", 0xFFFFAA33);
+					}
+				} else if (!duza || d > 15.0F) {
+					BRON_BLISKO.remove(gracz.getId());
 				}
 			}
 		}
