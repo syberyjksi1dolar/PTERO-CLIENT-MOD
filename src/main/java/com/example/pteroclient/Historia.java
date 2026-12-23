@@ -72,6 +72,35 @@ public final class Historia {
 		return "brak";
 	}
 
+	public static java.util.List<String> ostatnie(int ile, int filtr) {
+		java.util.List<String> l = new java.util.ArrayList<>();
+		for (Wpis w : WPISY) {
+			if (l.size() >= ile) {
+				break;
+			}
+			boolean ok = filtr == 0 || (filtr == 1 && (w.typ() == Typ.ZABILEM || w.typ() == Typ.ZABIL_MNIE))
+					|| (filtr == 2 && (w.typ() == Typ.UDERZYL_MNIE || w.typ() == Typ.UDERZYLEM));
+			if (ok) {
+				l.add(w.tekst());
+			}
+		}
+		return l;
+	}
+
+	public static String eksport() {
+		try {
+			java.nio.file.Path f = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("pteroclient_historia.txt");
+			StringBuilder sb = new StringBuilder();
+			for (Wpis w : WPISY) {
+				sb.append(w.tekst()).append('\n');
+			}
+			java.nio.file.Files.writeString(f, sb.toString());
+			return "Zapisano: config/pteroclient_historia.txt";
+		} catch (java.io.IOException | RuntimeException e) {
+			return "Błąd zapisu historii";
+		}
+	}
+
 	/** Ostatnie zdarzenia (najnowsze pierwsze). */
 	public static java.util.List<String> ostatnie(int ile) {
 		java.util.List<String> l = new java.util.ArrayList<>();

@@ -26,7 +26,10 @@ public final class Powiadomienia {
 		BRON("Gracz z dużą bronią"),
 		CEL("Ukończenie celu"),
 		KONIEC_MIKSTURY("Koniec działania mikstury"),
-		PELNY_EKWIPUNEK("Ekwipunek pełny");
+		PELNY_EKWIPUNEK("Ekwipunek pełny"),
+		ZMIANA_DNIA("Zmiana dnia i nocy"),
+		POGODA("Zmiana pogody"),
+		GRACZE_WEJSCIE("Wejście i wyjście graczy");
 
 		public final String nazwa;
 
@@ -98,8 +101,34 @@ public final class Powiadomienia {
 		zagrajDzwiek();
 	}
 
+	private static int dzwiekDla(Typ t) {
+		if (t != null) {
+			int o = Konfiguracja.liczba("pow.dz." + t.name(), -1);
+			if (o >= 0) {
+				return Math.min(DZWIEKI.length - 1, o);
+			}
+		}
+		return dzwiek();
+	}
+
+	public static String dzwiekTypu(Typ t) {
+		int o = Konfiguracja.liczba("pow.dz." + t.name(), -1);
+		return o < 0 ? "jak globalny" : DZWIEKI[Math.min(DZWIEKI.length - 1, o)];
+	}
+
+	public static void nastepnyDzwiekTypu(Typ t) {
+		int o = Konfiguracja.liczba("pow.dz." + t.name(), -1) + 1;
+		Konfiguracja.ustawLiczbe("pow.dz." + t.name(), o >= DZWIEKI.length ? -1 : o);
+		Konfiguracja.zapisz();
+		zagrajDzwiek(t);
+	}
+
 	private static void zagrajDzwiek() {
-		int d = dzwiek();
+		zagrajDzwiek(null);
+	}
+
+	private static void zagrajDzwiek(Typ typ) {
+		int d = dzwiekDla(typ);
 		if (d == 0) {
 			return;
 		}
@@ -152,7 +181,7 @@ public final class Powiadomienia {
 			return;
 		}
 		LISTA.add(new Wpis(tekst, kolor, System.currentTimeMillis()));
-		zagrajDzwiek();
+		zagrajDzwiek(typ);
 		while (LISTA.size() > 6) {
 			LISTA.remove(0);
 		}

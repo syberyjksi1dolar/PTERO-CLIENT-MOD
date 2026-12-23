@@ -4,7 +4,10 @@
 	"compatibilityLevel": "JAVA_21",
 	"plugin": "com.example.pteroclient.mixin.PteroMixinPlugin",
 	"client": [
-		"ItemInHandRendererMixin"
+		"ItemInHandRendererMixin",
+		"CameraMixin",
+		"CameraDystansMixin",
+		"EntityMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

@@ -44,14 +44,47 @@ public final class Skroty {
 		return Konfiguracja.liczba("skrot.pk." + Profile.nazwa(i), -1);
 	}
 
+	/** Czy klawisz jest już użyty przez menu, zoom, skrót, akcję lub zmianę profilu. */
+	private static boolean uzywany(int kod) {
+		if (kod == klawiszMenu() || kod == Swiat.klawiszZoomu() || kod == FreeLook.klawisz() || kod == klawiszProfilu()) {
+			return true;
+		}
+		for (int i = 0; i < liczba(); i++) {
+			if (klawisz(i) == kod) {
+				return true;
+			}
+		}
+		for (int a = 0; a < 3; a++) {
+			if (klawiszAkcji(a) == kod) {
+				return true;
+			}
+		}
+		for (int i = 0; i < Profile.liczba(); i++) {
+			if (klawiszProfilu(i) == kod) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private static boolean dozwolony(int kod) {
+		if (przechwyt == -30 || przechwyt == -31) {
+			return !zajety(kod) && !uzywany(kod);
+		}
 		if (przechwyt == -3) {
-			return !zajety(kod);
+			return !zajety(kod) && kod != Swiat.klawiszZoomu() && kod != FreeLook.klawisz();
 		}
 		if (przechwyt <= -4) {
-			return !zajety(kod) && kod != klawiszMenu();
+			return !zajety(kod) && kod != klawiszMenu() && kod != Swiat.klawiszZoomu() && kod != FreeLook.klawisz();
 		}
-		return kod != klawiszMenu();
+		return kod != klawiszMenu() && kod != Swiat.klawiszZoomu() && kod != FreeLook.klawisz();
+	}
+
+	public static final String[] AKCJE = { "Otwórz edytor pozycji", "Zeruj statystyki", "Panic: ukryj/pokaż cały HUD" };
+	private static final boolean[] BYL_A = new boolean[3];
+
+	public static int klawiszAkcji(int a) {
+		return Konfiguracja.liczba("skrot.akcja." + a, -1);
 	}
 
 	private static boolean zajety(int k) {
@@ -128,6 +161,12 @@ public final class Skroty {
 							Konfiguracja.ustawLiczbe("skrot.menu", kod);
 						} else if (przechwyt == -4) {
 							Konfiguracja.ustawLiczbe("skrot.profilkl", kod);
+						} else if (przechwyt == -31) {
+							Konfiguracja.ustawLiczbe("freelook.klawisz", kod);
+						} else if (przechwyt == -30) {
+							Konfiguracja.ustawLiczbe("zoom.klawisz", kod);
+						} else if (przechwyt <= -20) {
+							Konfiguracja.ustawLiczbe("skrot.akcja." + (-20 - przechwyt), kod);
 						} else if (przechwyt <= -10) {
 							Konfiguracja.ustawLiczbe("skrot.pk." + Profile.nazwa(-10 - przechwyt), kod);
 						} else if (przechwyt == -1) {
@@ -151,6 +190,7 @@ public final class Skroty {
 		}
 		if (mc.screen != null) {
 			java.util.Arrays.fill(BYL_P, true);
+			java.util.Arrays.fill(BYL_A, true);
 			bylCykl = true;
 			for (int i = 0; i < BYL.length; i++) {
 				BYL[i] = true; // klawisz wciśnięty w menu nie ma od razu przełączyć modułu po jego zamknięciu
@@ -159,6 +199,20 @@ public final class Skroty {
 		}
 		if (mc.player == null) {
 			return;
+		}
+		for (int a = 0; a < BYL_A.length; a++) {
+			int ka = klawiszAkcji(a);
+			boolean da = ka > 0 && InputConstants.isKeyDown(mc.getWindow(), ka);
+			if (da && !BYL_A[a]) {
+				if (a == 0) {
+					mc.setScreen(new PrzesuwanieScreen());
+				} else if (a == 1) {
+					PvpExtra.zerujStatystyki();
+				} else {
+					Dodatki2.panic = !Dodatki2.panic;
+				}
+			}
+			BYL_A[a] = da;
 		}
 		int kc = klawiszProfilu();
 		boolean dc = kc > 0 && InputConstants.isKeyDown(mc.getWindow(), kc);

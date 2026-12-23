@@ -9,7 +9,9 @@ public final class Pozycje {
 		KLAWIATURA("Klawiatura"),
 		MYSZ("Mysz"),
 		EKWIPUNEK("Ekwipunek"),
-		EFEKTY("Panel efektów");
+		EFEKTY("Panel efektów"),
+		MINIMAPA("Minimapa"),
+		SCOREBOARD("Scoreboard");
 
 		public final String nazwa;
 
@@ -34,6 +36,8 @@ public final class Pozycje {
 			case KLAWIATURA -> new int[] { w - szer - 6, h - wys - 30 };
 			case EKWIPUNEK -> new int[] { 6, 70 };
 			case EFEKTY -> new int[] { w - szer - 6, 40 };
+			case MINIMAPA -> new int[] { w - szer - 6, 6 };
+			case SCOREBOARD -> new int[] { w - szer - 6, h / 2 - wys / 2 };
 			case MYSZ -> new int[] { w - KlawiaturaHud.SZEROKOSC - 6 - szer - 6, h - wys - 30 };
 		};
 	}
@@ -171,6 +175,75 @@ public final class Pozycje {
 
 	public static boolean maWlasny() {
 		return !Konfiguracja.tekst("skrot.szablon", "").isEmpty();
+	}
+
+	public static boolean wszystkieZablokowane() {
+		for (Element e : Element.values()) {
+			if (!zablokowany(e)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	public static void ustawBlokady(boolean v) {
+		for (Element e : Element.values()) {
+			Konfiguracja.ustawLiczbe("poz." + e.name() + ".lock", v ? 1 : 0);
+		}
+		Konfiguracja.zapisz();
+	}
+
+	private static String budujUklad() {
+		StringBuilder sb = new StringBuilder();
+		for (Element e : Element.values()) {
+			boolean ma = Konfiguracja.ma("poz." + e.name() + ".x");
+			sb.append(e.name()).append(',').append(ma ? Konfiguracja.liczba("poz." + e.name() + ".x", 0) : "n").append(',')
+					.append(ma ? Konfiguracja.liczba("poz." + e.name() + ".y", 0) : "n").append(',').append(Math.round(skala(e) * 100)).append(';');
+		}
+		return sb.toString();
+	}
+
+	public static String eksportUkladu() {
+		return "PCL1;" + budujUklad();
+	}
+
+	public static boolean importujUklad(String kod) {
+		if (kod == null || !kod.startsWith("PCL1;")) {
+			return false;
+		}
+		boolean cokolwiek = false;
+		for (String para : kod.substring(5).split(";")) {
+			String[] p = para.split(",");
+			if (p.length != 4) {
+				continue;
+			}
+			try {
+				Element e = Element.valueOf(p[0]);
+				if (p[1].equals("n")) {
+					Konfiguracja.usun("poz." + e.name() + ".x");
+					Konfiguracja.usun("poz." + e.name() + ".y");
+				} else {
+					ustaw(e, Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+				}
+				Konfiguracja.ustawLiczbe("poz." + e.name() + ".s", Integer.parseInt(p[3]));
+				cokolwiek = true;
+			} catch (IllegalArgumentException ex) {
+				// pomijamy błędny element
+			}
+		}
+		Konfiguracja.zapisz();
+		return cokolwiek;
+	}
+
+	/** Wyrównanie wszystkich elementów w poziomie: 0 do lewej, 1 do środka, 2 do prawej. */
+	public static void wyrownaj(Minecraft mc, int tryb) {
+		int w = mc.getWindow().getGuiScaledWidth();
+		for (Element e : Element.values()) {
+			int[] r = prostokat(mc, e);
+			int nx = tryb == 0 ? 6 : tryb == 1 ? (w - r[2]) / 2 : w - r[2] - 6;
+			ustaw(e, nx, r[1]);
+		}
+		Konfiguracja.zapisz();
 	}
 
 	public static void resetuj() {

@@ -9,7 +9,8 @@ public final class Cele {
 		ZABOJSTWA("Zabójstwa"),
 		TRAFIENIA("Trafienia"),
 		BLOKI("Przebyte bloki"),
-		COMBO("Combo");
+		COMBO("Combo"),
+		BEZ_SMIERCI("Minuty bez śmierci");
 
 		public final String nazwa;
 
@@ -37,6 +38,7 @@ public final class Cele {
 				case TRAFIENIA -> PvpExtra.trafienia() - baza;
 				case BLOKI -> PvpExtra.dystans() - baza;
 				case COMBO -> maxCombo;
+				case BEZ_SMIERCI -> Dodatki2.minutyBezSmierci(baza);
 			};
 			return Math.max(0, Math.min(docelowa, v));
 		}
@@ -84,6 +86,7 @@ public final class Cele {
 			case TRAFIENIA -> PvpExtra.trafienia();
 			case BLOKI -> PvpExtra.dystans();
 			case COMBO -> 0;
+			case BEZ_SMIERCI -> System.currentTimeMillis();
 		};
 		CELE.add(new Cel(wybranyTyp, wybranaWartosc, baza));
 	}
@@ -101,6 +104,7 @@ public final class Cele {
 			}
 			if (!c.zrobiony && c.postep() >= c.docelowa) {
 				c.zrobiony = true;
+				Dzwieki.zagraj(Dzwieki.Zdarzenie.CEL_UKONCZONY);
 				Powiadomienia.dodaj(Powiadomienia.Typ.CEL, "Cel ukończony: " + c.typ.nazwa + " " + c.docelowa, 0xFF55FF55);
 			}
 		}

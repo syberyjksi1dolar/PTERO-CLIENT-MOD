@@ -95,10 +95,13 @@ public final class CelownikHud {
 		int idx = niskieHp ? 1 : naCelu ? kolorCel() : naBloku ? kolorBlok() : kolorIdx(); // 1 = czerwony
 		int cx = mc.getWindow().getGuiScaledWidth() / 2;
 		int cy = mc.getWindow().getGuiScaledHeight() / 2;
-		int r = rozmiar();
+		int r = rozmiar() + Dodatki2.skokCelownika();
 		int t = grubosc();
 		int a = t / 2;          // przesunięcie, żeby kreska była wyśrodkowana
 		int c = kolor(idx, 0);
+		if (Modul.CELOWNIK_HP.wlaczony() && mc.player != null && !naCelu) {
+			c = Dodatki2.kolorHp(mc.player.getHealth(), mc.player.getMaxHealth());
+		}
 		int stylAkt = styl();
 		if (Modul.CELOWNIK_RUCH.wlaczony() && mc.player != null) {
 			if (!mc.player.onGround()) {

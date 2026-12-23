@@ -35,6 +35,9 @@ public class PteroClientModClient implements ClientModInitializer {
 		Konfiguracja.wczytaj();
 		EkranyHook.initialize();
 		CzatHook.initialize();
+		Swiat.zainicjujScoreboard();
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(Swiat::zainicjujScroll);
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(c -> Swiat.przywrocZoom());
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_UNLOAD.register((entity, world) -> EfektyUmierania.przyUsunieciu(entity));
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_LOAD.register((entity, world) -> EfektyUmierania.przyWczytaniu(entity));
 		ClientTickEvents.END_CLIENT_TICK.register(PteroClientModClient::tick);
@@ -84,11 +87,17 @@ public class PteroClientModClient implements ClientModInitializer {
 		Skroty.tick(mc);
 		Cele.tick();
 		Dodatki.tick(mc);
+		Dodatki2.tick(mc);
+		Swiat.tick(mc);
 
 		// Toggle Sprint: sprint włączony na stałe, gdy idziesz do przodu.
 		if (Modul.TOGGLE_SPRINT.wlaczony() && mc.screen == null) {
 			mc.options.keySprint.setDown(true);
 		}
+	}
+
+	public static int cps() {
+		return KLIKNIECIA.size();
 	}
 
 	private record Linia(String tekst, int kolor, ItemStack ikona) {
@@ -104,7 +113,7 @@ public class PteroClientModClient implements ClientModInitializer {
 
 	private static void rysujHud(GuiGraphicsExtractor g, DeltaTracker delta) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.player == null || mc.options.hideGui) {
+		if (mc.player == null || mc.options.hideGui || Dodatki2.panic) {
 			return;
 		}
 		float pt = delta.getGameTimeDeltaPartialTick(false);
@@ -118,6 +127,8 @@ public class PteroClientModClient implements ClientModInitializer {
 		CelownikHud.rysuj(g, mc);
 		CelownikHud.rysujDodatki(g, mc, pt);
 		Dodatki.rysuj(g, mc, pt);
+		Dodatki2.rysuj(g, mc, pt);
+		Swiat.rysuj(g, mc, pt);
 
 		// Lista tekstowa (CPS, FPS, koordynaty, zbroja).
 		java.util.List<Linia> linie = new java.util.ArrayList<>();
@@ -174,6 +185,21 @@ public class PteroClientModClient implements ClientModInitializer {
 				int zostalo = ręka.getMaxDamage() - ręka.getDamageValue();
 				linie.add(new Linia(zostalo + "/" + ręka.getMaxDamage(), zostalo * 4 < ręka.getMaxDamage() ? 0xFFFF5555 : 0xFFFFFFFF, ręka.copy()));
 			}
+		}
+		if (Modul.DPS.wlaczony()) {
+			linie.add(new Linia(Dodatki2.dps(), 0xFFFFAA33));
+		}
+		if (Modul.NETHER_KOORD.wlaczony()) {
+			linie.add(new Linia(Dodatki2.liniaNether(mc), 0xFFFFFFFF));
+		}
+		if (Modul.BIOM_CZAS.wlaczony()) {
+			linie.add(new Linia(Dodatki2.liniaBiom(mc), 0xFFFFFFFF));
+		}
+		if (Modul.GLOD_HUD.wlaczony()) {
+			linie.add(new Linia(Dodatki2.liniaGlod(mc), 0xFFFFFFFF));
+		}
+		if (Modul.CEL_TYGODNIOWY.wlaczony()) {
+			linie.add(new Linia(Dodatki2.liniaTydzien(), Dodatki.tygZab() >= Dodatki.tygCel() ? 0xFF55FF55 : 0xFFFFFFFF));
 		}
 		if (Modul.ZEGAR.wlaczony()) {
 			long s = (System.currentTimeMillis() - START) / 1000;
@@ -260,7 +286,7 @@ public class PteroClientModClient implements ClientModInitializer {
 			wysL += l.wysokosc();
 		}
 		wysL = Math.max(11, wysL - 11);
-		float skalaL = Pozycje.skala(Pozycje.Element.LISTA);
+		float skalaL = Pozycje.skala(Pozycje.Element.LISTA) * Dodatki2.mnoznikTekstu();
 		int[] pL = Pozycje.pobierz(mc, Pozycje.Element.LISTA, Math.round(szerL * skalaL), Math.round(wysL * skalaL));
 		g.pose().pushMatrix();
 		try {
@@ -269,23 +295,24 @@ public class PteroClientModClient implements ClientModInitializer {
 			int y = 0;
 			for (Linia l : linie) {
 				if (l.ikona().isEmpty()) {
-					g.text(mc.font, l.tekst(), 0, y, Dodatki.kolorTekstu(l.kolor()), true);
+					g.text(mc.font, l.tekst(), 0, y, Dodatki.kolorTekstu(l.kolor()), Dodatki2.cien());
 				} else {
 					g.item(l.ikona(), 0, y);
-					g.text(mc.font, l.tekst(), 18, y + 4, Dodatki.kolorTekstu(l.kolor()), true);
+					g.text(mc.font, l.tekst(), 18, y + 4, Dodatki.kolorTekstu(l.kolor()), Dodatki2.cien());
 				}
 				y += l.wysokosc();
 			}
 		} finally {
 			g.pose().popMatrix();
 		}
-		Pozycje.BAZA_SZER[0] = szerL;
-		Pozycje.BAZA_WYS[0] = wysL;
+		Pozycje.BAZA_SZER[0] = Math.round(szerL * Dodatki2.mnoznikTekstu());
+		Pozycje.BAZA_WYS[0] = Math.round(wysL * Dodatki2.mnoznikTekstu());
 		Pozycje.WLACZONY[0] = Modul.CPS.wlaczony() || Modul.FPS.wlaczony() || Modul.KOORDYNATY.wlaczony() || Modul.ZBROJA.wlaczony() || Modul.PERLA.wlaczony() || Modul.LICZNIK_COMBO.wlaczony() || Modul.LICZNIK_ZABOJSTW.wlaczony() || Modul.LICZNIK_ITEMOW.wlaczony()
 				|| Modul.OSTATNI_ZABITY.wlaczony() || Modul.CELNOSC.wlaczony() || Modul.ZEGAR.wlaczony() || Modul.PING.wlaczony()
 				|| Modul.LICZNIK_STRZAL.wlaczony() || Modul.SMIERC_KIERUNEK.wlaczony() || Modul.CELE_HUD.wlaczony()
 				|| Modul.PREDKOSCIOMIERZ.wlaczony() || Modul.STATYSTYKI_HUD.wlaczony() || Modul.OSTATNI_BIL.wlaczony()
-				|| Modul.CEL_DZIENNY.wlaczony() || Modul.TRWALOSC_REKA.wlaczony();
+				|| Modul.CEL_DZIENNY.wlaczony() || Modul.TRWALOSC_REKA.wlaczony() || Modul.DPS.wlaczony() || Modul.NETHER_KOORD.wlaczony()
+				|| Modul.BIOM_CZAS.wlaczony() || Modul.GLOD_HUD.wlaczony() || Modul.CEL_TYGODNIOWY.wlaczony();
 		Pozycje.BAZA_SZER[1] = KlawiaturaHud.SZEROKOSC;
 		Pozycje.BAZA_WYS[1] = KlawiaturaHud.WYSOKOSC;
 		Pozycje.WLACZONY[1] = Modul.KLAWIATURA.wlaczony();

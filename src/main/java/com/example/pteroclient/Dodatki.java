@@ -61,6 +61,12 @@ public final class Dodatki {
 	public static void zabojstwo(String nick) {
 		seria++;
 		maxSeria = Math.max(maxSeria, seria);
+		Dodatki2.rekordSerii(seria);
+		if (seria >= 2) {
+			Dzwieki.zagrajSerie(seria);
+		}
+		tygSprawdz();
+		Konfiguracja.ustawLiczbe("dzien.tyg.zab", Konfiguracja.liczba("dzien.tyg.zab", 0) + 1);
 		ZAB.merge(nick, 1, Integer::sum);
 		dzienSprawdz();
 		Konfiguracja.ustawLiczbe("dzien.zab", Konfiguracja.liczba("dzien.zab", 0) + 1);
@@ -112,6 +118,36 @@ public final class Dodatki {
 
 	public static String najczesciejZabijajacy() {
 		return najczestszy(ZAB_MNIE);
+	}
+
+	private static void tygSprawdz() {
+		String pon = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).toString();
+		if (!pon.equals(Konfiguracja.tekst("dzien.tyg.data", ""))) {
+			Konfiguracja.ustawTekst("dzien.tyg.data", pon);
+			Konfiguracja.ustawLiczbe("dzien.tyg.zab", 0);
+		}
+	}
+
+	public static final int[] TYGODNIOWE_CELE = { 50, 100, 250, 500, 1000 };
+
+	public static int tygCel() {
+		return Konfiguracja.liczba("dzien.tyg.cel", 500);
+	}
+
+	public static int tygZab() {
+		tygSprawdz();
+		return Konfiguracja.liczba("dzien.tyg.zab", 0);
+	}
+
+	public static void nastepnyTygCel() {
+		int i = 0;
+		for (int k = 0; k < TYGODNIOWE_CELE.length; k++) {
+			if (TYGODNIOWE_CELE[k] == tygCel()) {
+				i = k;
+			}
+		}
+		Konfiguracja.ustawLiczbe("dzien.tyg.cel", TYGODNIOWE_CELE[(i + 1) % TYGODNIOWE_CELE.length]);
+		Konfiguracja.zapisz();
 	}
 
 	private static void dzienSprawdz() {
@@ -168,6 +204,10 @@ public final class Dodatki {
 	}
 
 	/** Wywoływane przy każdym trafieniu bytu. */
+	public static Vec3 ostatniCel() {
+		return ostatniCel;
+	}
+
 	public static void trafienie() {
 		hitStart = System.currentTimeMillis();
 	}

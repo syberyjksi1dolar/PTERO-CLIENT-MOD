@@ -11,7 +11,8 @@ public final class Dzwieki {
 		UDERZENIE("Przy uderzeniu"),
 		NISKIE_HP("Przy niskim HP"),
 		OBERWANIE("Po otrzymaniu trafienia"),
-		WZMIANKA("Gdy ktoś napisze Twój nick");
+		WZMIANKA("Gdy ktoś napisze Twój nick"),
+		CEL_UKONCZONY("Po ukończeniu celu");
 
 		public final String nazwa;
 
@@ -48,6 +49,31 @@ public final class Dzwieki {
 			return;
 		}
 		float ton = Math.min(2.0F, 0.7F + 0.08F * combo);
+		try {
+			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, ton, 1.0F));
+		} catch (RuntimeException e) {
+			// dźwięk jest dodatkiem
+		}
+	}
+
+	public static boolean serieWlaczone() {
+		return Konfiguracja.liczba("dz.seria", 0) != 0;
+	}
+
+	public static void przelaczSerie() {
+		Konfiguracja.ustawLiczbe("dz.seria", serieWlaczone() ? 0 : 1);
+		Konfiguracja.zapisz();
+		if (serieWlaczone()) {
+			zagrajSerie(3);
+		}
+	}
+
+	/** Dźwięk przy kolejnym zabójstwie z rzędu: im dłuższa seria, tym wyższy ton. */
+	public static void zagrajSerie(int seria) {
+		if (!serieWlaczone()) {
+			return;
+		}
+		float ton = Math.min(2.0F, 0.8F + 0.1F * seria);
 		try {
 			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, ton, 1.0F));
 		} catch (RuntimeException e) {

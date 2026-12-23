@@ -30,6 +30,8 @@ public class SkinEditorScreen extends Screen {
 	private final Deque<int[]> cofnij = new ArrayDeque<>();
 	private int kolor = 0xFFC89870;
 	private boolean gumka;
+	private int tryb; // 0 pędzel/gumka, 2 wiaderko, 3 pipeta
+	private boolean lustro;
 	private int rozmiarPedzla = 1;
 	private boolean maluje;
 	private String komunikat = "";
@@ -101,31 +103,48 @@ public class SkinEditorScreen extends Screen {
 		int bx = 8;
 		int by = 24;
 		int w = 100;
-		this.addRenderableWidget(Button.builder(Component.literal("Pędzel"), b -> gumka = false).bounds(bx, by, w, 20).build());
-		by += 24;
-		this.addRenderableWidget(Button.builder(Component.literal("Gumka"), b -> gumka = true).bounds(bx, by, w, 20).build());
-		by += 24;
+		int hh = 16;
+		int st = 18;
+		this.addRenderableWidget(Button.builder(Component.literal("Pędzel"), b -> {
+			tryb = 0;
+			gumka = false;
+		}).bounds(bx, by, w, hh).build());
+		by += st;
+		this.addRenderableWidget(Button.builder(Component.literal("Gumka"), b -> {
+			tryb = 0;
+			gumka = true;
+		}).bounds(bx, by, w, hh).build());
+		by += st;
+		this.addRenderableWidget(Button.builder(Component.literal("Wiaderko"), b -> tryb = 2).bounds(bx, by, w, hh).build());
+		by += st;
+		this.addRenderableWidget(Button.builder(Component.literal("Pipeta"), b -> tryb = 3).bounds(bx, by, w, hh).build());
+		by += st;
 		this.addRenderableWidget(Button.builder(Component.literal("Rozmiar: " + rozmiarPedzla), b -> {
 			rozmiarPedzla = rozmiarPedzla % 4 + 1;
 			b.setMessage(Component.literal("Rozmiar: " + rozmiarPedzla));
-		}).bounds(bx, by, w, 20).build());
-		by += 24;
+		}).bounds(bx, by, w, hh).build());
+		by += st;
+		this.addRenderableWidget(Button.builder(Component.literal("Lustro: " + (lustro ? "WŁ" : "wył")), b -> {
+			lustro = !lustro;
+			b.setMessage(Component.literal("Lustro: " + (lustro ? "WŁ" : "wył")));
+		}).bounds(bx, by, w, hh).build());
+		by += st;
 		this.addRenderableWidget(Button.builder(Component.literal("Cofnij"), b -> {
 			if (!cofnij.isEmpty()) {
 				System.arraycopy(cofnij.pop(), 0, piksele, 0, piksele.length);
 			}
-		}).bounds(bx, by, w, 20).build());
-		by += 24;
+		}).bounds(bx, by, w, hh).build());
+		by += st;
 		this.addRenderableWidget(Button.builder(Component.literal("Wyczyść"), b -> {
 			zapamietaj();
 			java.util.Arrays.fill(piksele, 0);
-		}).bounds(bx, by, w, 20).build());
-		by += 32;
-		this.addRenderableWidget(Button.builder(Component.literal("Importuj PNG..."), b -> importuj()).bounds(bx, by, w, 20).build());
-		by += 24;
-		this.addRenderableWidget(Button.builder(Component.literal("Zapisz"), b -> zapisz()).bounds(bx, by, w, 20).build());
-		by += 24;
-		this.addRenderableWidget(Button.builder(Component.literal("Zamknij"), b -> this.onClose()).bounds(bx, by, w, 20).build());
+		}).bounds(bx, by, w, hh).build());
+		by += st + 6;
+		this.addRenderableWidget(Button.builder(Component.literal("Importuj PNG..."), b -> importuj()).bounds(bx, by, w, hh).build());
+		by += st;
+		this.addRenderableWidget(Button.builder(Component.literal("Zapisz"), b -> zapisz()).bounds(bx, by, w, hh).build());
+		by += st;
+		this.addRenderableWidget(Button.builder(Component.literal("Zamknij"), b -> this.onClose()).bounds(bx, by, w, hh).build());
 	}
 
 	@Override
@@ -189,6 +208,67 @@ public class SkinEditorScreen extends Screen {
 		}
 	}
 
+	private void ustawPiksel(int x, int y, int c) {
+		piksele[y * ROZMIAR + x] = c;
+		if (lustro) {
+			int[] m = lustroPunkt(x, y);
+			if (m != null) {
+				piksele[m[1] * ROZMIAR + m[0]] = c;
+			}
+		}
+	}
+
+	/** Lustro działa na przodach głowy, tułowia, rąk i nóg (lewa strona odbija się na prawą i odwrotnie). */
+	private int[] lustroPunkt(int x, int y) {
+		if (x >= 8 && x <= 15 && y >= 8 && y <= 15) {
+			return new int[] { 23 - x, y };
+		}
+		if (x >= 20 && x <= 27 && y >= 20 && y <= 31) {
+			return new int[] { 47 - x, y };
+		}
+		if (x >= 44 && x <= 47 && y >= 20 && y <= 31) {
+			return new int[] { 83 - x, y + 32 };
+		}
+		if (x >= 36 && x <= 39 && y >= 52 && y <= 63) {
+			return new int[] { 83 - x, y - 32 };
+		}
+		if (x >= 4 && x <= 7 && y >= 20 && y <= 31) {
+			return new int[] { 27 - x, y + 32 };
+		}
+		if (x >= 20 && x <= 23 && y >= 52 && y <= 63) {
+			return new int[] { 27 - x, y - 32 };
+		}
+		return null;
+	}
+
+	private void wypelnij(int sx, int sy) {
+		if (sx < 0 || sy < 0 || sx >= ROZMIAR || sy >= ROZMIAR) {
+			return;
+		}
+		int cel = piksele[sy * ROZMIAR + sx];
+		int nowy = gumka ? 0 : kolor;
+		if (cel == nowy) {
+			return;
+		}
+		ArrayDeque<int[]> q = new ArrayDeque<>();
+		q.add(new int[] { sx, sy });
+		while (!q.isEmpty()) {
+			int[] p = q.poll();
+			if (p[0] < 0 || p[1] < 0 || p[0] >= ROZMIAR || p[1] >= ROZMIAR || piksele[p[1] * ROZMIAR + p[0]] != cel) {
+				continue;
+			}
+			ustawPiksel(p[0], p[1], nowy);
+			q.add(new int[] { p[0] + 1, p[1] });
+			q.add(new int[] { p[0] - 1, p[1] });
+			q.add(new int[] { p[0], p[1] + 1 });
+			q.add(new int[] { p[0], p[1] - 1 });
+		}
+	}
+
+	private String nazwaTrybu() {
+		return tryb == 2 ? "  [WIADERKO]" : tryb == 3 ? "  [PIPETA]" : gumka ? "  [GUMKA]" : "  [PĘDZEL]";
+	}
+
 	private void maluj(double mx, double my) {
 		int cx = (int) Math.floor((mx - x0) / komorka);
 		int cy = (int) Math.floor((my - y0) / komorka);
@@ -198,7 +278,7 @@ public class SkinEditorScreen extends Screen {
 				int x = cx + dx;
 				int y = cy + dy;
 				if (x >= 0 && y >= 0 && x < ROZMIAR && y < ROZMIAR) {
-					piksele[y * ROZMIAR + x] = gumka ? 0 : kolor;
+					ustawPiksel(x, y, gumka ? 0 : kolor);
 				}
 			}
 		}
@@ -252,7 +332,22 @@ public class SkinEditorScreen extends Screen {
 			return true;
 		}
 		if (ev.button() == 0 && naPłótnie(mx, my)) {
+			int px = (int) Math.floor((mx - x0) / komorka);
+			int py = (int) Math.floor((my - y0) / komorka);
+			if (tryb == 3) {
+				int c = piksele[py * ROZMIAR + px];
+				if ((c >>> 24) > 8) {
+					kolor = c | 0xFF000000;
+					gumka = false;
+				}
+				tryb = 0;
+				return true;
+			}
 			zapamietaj();
+			if (tryb == 2) {
+				wypelnij(px, py);
+				return true;
+			}
 			maluje = true;
 			maluj(mx, my);
 			return true;
@@ -311,7 +406,7 @@ public class SkinEditorScreen extends Screen {
 	/** Rysowanie płótna i palety (wywoływane przez EkranyHook po narysowaniu przycisków). */
 	public void rysuj(GuiGraphicsExtractor g) {
 		var font = this.minecraft.font;
-		g.text(font, "Skin: " + nick + (gumka ? "  [GUMKA]" : "  [PĘDZEL]") + "   LPM = rysuj, PPM = kolory", 8, 8, 0xFFFFFFFF, true);
+		g.text(font, "Skin: " + nick + nazwaTrybu() + "   LPM = rysuj, PPM = kolory", 8, 8, 0xFFFFFFFF, true);
 		for (int y = 0; y < ROZMIAR; y++) {
 			for (int x = 0; x < ROZMIAR; x++) {
 				int px = x0 + x * komorka;

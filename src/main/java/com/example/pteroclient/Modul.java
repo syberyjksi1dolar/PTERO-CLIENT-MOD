@@ -62,7 +62,28 @@ public enum Modul {
 	OBRYS_CELOWNIKA("Czarny obrys celownika", Zakladka.CELOWNIK),
 	KONFETTI("Konfetti przy zabiciu gracza", Zakladka.EFEKTY),
 	TRWALOSC_REKA("Trwałość przedmiotu w ręce", Zakladka.POMOCNIKI),
-	CEL_DZIENNY("Cel dzienny na ekranie", Zakladka.CELE);
+	CEL_DZIENNY("Cel dzienny na ekranie", Zakladka.CELE),
+	DPS("DPS (obrażenia na sekundę)", Zakladka.PVP),
+	NAPIS_COMBO("Duży napis przy combo 5, 10, 15...", Zakladka.PVP),
+	EKRAN_SMIERCI("Podsumowanie po śmierci", Zakladka.PVP),
+	CELOWNIK_HP("Kolor celownika wg Twojego HP", Zakladka.CELOWNIK),
+	NICK_POD_CELOWNIKIEM("Nick gracza pod celownikiem", Zakladka.CELOWNIK),
+	CELOWNIK_ZABICIE("Celownik rośnie po zabiciu", Zakladka.CELOWNIK),
+	FALA("Fala uderzeniowa po zabiciu", Zakladka.EFEKTY),
+	FAJERWERKI("Fajerwerki przy serii 5 zabójstw", Zakladka.EFEKTY),
+	BLYSK_COMBO("Błysk ekranu przy combo 10", Zakladka.EFEKTY),
+	NETHER_KOORD("Współrzędne Nether/Overworld", Zakladka.POMOCNIKI),
+	BIOM_CZAS("Biom i pora dnia", Zakladka.POMOCNIKI),
+	GLOD_HUD("Głód i nasycenie", Zakladka.POMOCNIKI),
+	WYKRES("Mini wykresy HP i CPS", Zakladka.STATYSTYKI),
+	CEL_TYGODNIOWY("Cel tygodniowy na ekranie", Zakladka.CELE),
+	ANIMACJA_ZAMKNIECIA("Płynne zamknięcie menu", Zakladka.WYGLAD),
+	ZNACZNIKI("Znaczniki współrzędnych w świecie", Zakladka.ZNACZNIKI),
+	MINIMAPA("Minimapa", Zakladka.SWIAT),
+	TNT_TIMER("Timer TNT", Zakladka.SWIAT),
+	SCOREBOARD_EDYTOR("Edytor scoreboardu (przesuwanie i skala)", Zakladka.SWIAT),
+	ZOOM("Zoom (przytrzymaj klawisz)", Zakladka.SWIAT),
+	FREELOOK("FreeLook (przytrzymaj klawisz, domyślnie V)", Zakladka.SWIAT);
 
 	public enum Zakladka {
 		PVP("PvP"),
@@ -78,7 +99,9 @@ public enum Modul {
 		CELE("Cele"),
 		SKROTY("Skróty"),
 		SKINY("Skiny"),
-		DZWIEKI("Dźwięki");
+		DZWIEKI("Dźwięki"),
+		ZNACZNIKI("Znaczniki"),
+		SWIAT("Świat");
 
 		public final String nazwa;
 

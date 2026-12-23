@@ -52,7 +52,7 @@ public final class Konfiguracja {
 	}
 
 	private static boolean wykluczony(String klucz) {
-		return klucz.startsWith("profil") || klucz.startsWith("zestaw") || klucz.startsWith("skrot") || klucz.startsWith("dzien");
+		return klucz.startsWith("profil") || klucz.startsWith("zestaw") || klucz.startsWith("skrot") || klucz.startsWith("dzien") || klucz.startsWith("wp.") || klucz.startsWith("mapa.") || klucz.startsWith("tnt.");
 	}
 
 	/** Zapis całej konfiguracji (poza profilami, zestawami motywów i skrótami) jako jeden tekst. */

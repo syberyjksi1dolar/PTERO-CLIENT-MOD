@@ -42,6 +42,58 @@ public final class Profile {
 		}
 	}
 
+	public static void duplikuj(int i) {
+		int ile = liczba();
+		if (i < 0 || i >= ile || ile >= MAX) {
+			return;
+		}
+		Konfiguracja.ustawTekst("profil." + ile + ".nazwa", nazwa(i) + " (2)");
+		Konfiguracja.ustawTekst("profil." + ile + ".dane", Konfiguracja.tekst("profil." + i + ".dane", ""));
+		Konfiguracja.ustawLiczbe("profil.n", ile + 1);
+		Konfiguracja.zapisz();
+	}
+
+	public static void zmienNazwe(int i, String nowa) {
+		if (i < 0 || i >= liczba() || nowa == null || nowa.isBlank()) {
+			return;
+		}
+		String stara = nazwa(i);
+		int klawisz = Konfiguracja.liczba("skrot.pk." + stara, -1);
+		if (klawisz >= 0) {
+			Konfiguracja.usun("skrot.pk." + stara);
+			Konfiguracja.ustawLiczbe("skrot.pk." + nowa.trim(), klawisz);
+		}
+		Konfiguracja.ustawTekst("profil." + i + ".nazwa", nowa.trim());
+		Konfiguracja.zapisz();
+	}
+
+	/** Kod z bieżącą konfiguracją moda (do wklejenia w "Import" u kogoś innego). */
+	public static String eksport(String nazwa) {
+		String n = nazwa == null || nazwa.isBlank() ? "Eksport" : nazwa.trim().replace(';', '_');
+		return "PCP1;" + n + ";" + Konfiguracja.migawka();
+	}
+
+	public static boolean importuj(String kod) {
+		if (kod == null || !kod.startsWith("PCP1;")) {
+			return false;
+		}
+		int i = kod.indexOf(';', 5);
+		int ile = liczba();
+		if (i < 0 || ile >= MAX) {
+			return false;
+		}
+		String n = kod.substring(5, i).trim();
+		String dane = kod.substring(i + 1);
+		if (!dane.contains("~")) {
+			return false;
+		}
+		Konfiguracja.ustawTekst("profil." + ile + ".nazwa", n.isEmpty() ? "Import" : n);
+		Konfiguracja.ustawTekst("profil." + ile + ".dane", dane);
+		Konfiguracja.ustawLiczbe("profil.n", ile + 1);
+		Konfiguracja.zapisz();
+		return true;
+	}
+
 	public static int liczba() {
 		return Math.max(0, Math.min(MAX, Konfiguracja.liczba("profil.n", 0)));
 	}
