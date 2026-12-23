@@ -363,10 +363,10 @@ public class ModulyScreen extends Screen {
 			}).bounds(lx + 134, y, 130, h).build());
 			this.addRenderableWidget(Button.builder(Component.literal(wpEdytowany >= 0 ? "Zapisz zmiany" : "Dodaj znacznik"), b -> {
 				try {
-					int x = Integer.parseInt(wpX.trim());
-					int yy = Integer.parseInt(wpY.trim());
-					int z = Integer.parseInt(wpZ.trim());
-					if (Swiat.zapiszZnacznik(wpEdytowany, wpNazwa, x, yy, z, wpKolor)) {
+					int wx = Integer.parseInt(wpX.trim());
+					int wy = Integer.parseInt(wpY.trim());
+					int wz = Integer.parseInt(wpZ.trim());
+					if (Swiat.zapiszZnacznik(wpEdytowany, wpNazwa, wx, wy, wz, wpKolor)) {
 						wpStatus = wpEdytowany >= 0 ? "Zapisano zmiany" : "Dodano znacznik";
 						wpEdytowany = -1;
 						wpNazwa = "";

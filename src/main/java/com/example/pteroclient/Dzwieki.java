@@ -116,9 +116,9 @@ public final class Dzwieki {
 		try {
 			var gestor = Minecraft.getInstance().getSoundManager();
 			switch (t) {
-				case 1 -> gestor.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F, vol));
+				case 1 -> gestor.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, vol));
 				case 2 -> gestor.play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.0F, vol));
-				case 3 -> gestor.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME, 1.0F, vol));
+				case 3 -> gestor.play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(), 1.0F, vol));
 				case 4 -> gestor.play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.0F, vol));
 				default -> gestor.play(SimpleSoundInstance.forUI(SoundEvents.ARROW_HIT_PLAYER, 1.0F, vol));
 			}
